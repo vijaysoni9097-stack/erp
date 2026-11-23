@@ -36,11 +36,11 @@ function Setup() {
         <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 16 }}>
           {[
             ['first_name', 'First name', 'text', 100], ['last_name', 'Last name', 'text', 100],
-            ['email', 'Email', 'email', 150], ['pharmacy_name', 'Pharmacy name', 'text', 150],
-            ['license_number', 'License number', 'text', 100], ['password', 'Password (12–128 characters)', 'password', 128],
-            ['confirm_password', 'Confirm password', 'password', 128],
+            ['phone', 'Mobile number (username)', 'tel', 30], ['email', 'Email (optional)', 'email', 150], ['pharmacy_name', 'Pharmacy name', 'text', 150],
+            ['license_number', 'License number', 'text', 100], ['password', 'Password (at least 5 characters)', 'password'],
+            ['confirm_password', 'Confirm password', 'password'],
           ].map(([name, label, type, max]) => <div className="login-field" key={name}>
-            <label htmlFor={`setup-${name}`}>{label}</label><div className="login-input-wrap"><input id={`setup-${name}`} name={name} type={type} required maxLength={max} minLength={type === 'password' ? 12 : 1} autoComplete={type === 'password' ? 'new-password' : name === 'email' ? 'username' : undefined} /></div>
+            <label htmlFor={`setup-${name}`}>{label}</label><div className="login-input-wrap"><input id={`setup-${name}`} name={name} type={type} required={name !== 'email'} maxLength={max} minLength={type === 'password' ? 5 : name === 'email' ? undefined : 1} autoComplete={type === 'password' ? 'new-password' : name === 'phone' ? 'username' : name === 'email' ? 'email' : undefined} /></div>
           </div>)}
           {error && <p className="login-error" role="alert">{error}</p>}
           <button type="submit" className="login-submit">{busy ? 'Creating account…' : 'Create Account'}</button>

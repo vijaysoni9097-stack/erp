@@ -1,0 +1,27 @@
+.reference-library-page { padding: 24px 22px 36px; color: var(--text); background: var(--page-bg); min-height: 100%; }
+.reference-library-header, .reference-library-toolbar, .reference-library-pagination { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.reference-library-header h1 { margin: 0; font-size: 30px; color: var(--text-h); }
+.reference-library-header a { text-decoration: none; display: inline-flex; align-items: center; padding: 10px 14px; }
+.reference-library-intro { margin: 18px 0 22px; color: var(--text-muted); max-width: 820px; line-height: 1.6; }
+.reference-library-tabs { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+.reference-library-tabs .active { background: var(--accent); color: #fff; }
+.reference-library-panel { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; overflow: hidden; }
+.reference-library-toolbar { padding: 18px 20px; border-bottom: 1px solid var(--border); }
+.reference-library-toolbar h2 { margin: 0; color: var(--text-h); font-size: 18px; }
+.reference-library-toolbar input { min-width: 260px; width: min(420px, 100%); border: 1px solid var(--border); border-radius: 7px; padding: 10px 12px; background: var(--surface); color: var(--text); }
+.reference-library-meta, .reference-library-message, .reference-library-notice, .reference-library-error { margin: 0; padding: 14px 20px; font-size: 13px; line-height: 1.6; }
+.reference-library-meta { color: var(--text-muted); }
+.reference-library-notice { color: #197b4f; background: #e7f9ef; }
+.reference-library-error { color: #b42318; }
+.reference-library-scroll { overflow: auto; max-height: 62dvh; }
+.reference-library-scroll table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
+.reference-library-scroll th { position: sticky; top: 0; background: var(--surface-muted, #f8fafc); color: var(--text-h); font-size: 12px; z-index: 1; }
+.reference-library-scroll :is(th, td) { padding: 15px 20px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.reference-library-scroll td { font-size: 13px; min-width: 120px; }
+.reference-library-scroll td small { display: block; margin-top: 4px; color: var(--text-muted); }
+.reference-library-action { color: var(--accent); background: transparent; border: 0; padding: 0; text-align: left; text-decoration: underline; font: inherit; cursor: pointer; }
+.reference-library-action:disabled { opacity: .55; cursor: wait; }
+.reference-library-pagination { padding: 14px 20px; font-size: 13px; }
+.reference-library-pagination > div { display: flex; gap: 10px; }
+.reference-library-page :is(button, input, a, [tabindex]):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+@media (max-width: 600px) { .reference-library-page { padding: 18px 12px; } .reference-library-toolbar input { width: 100%; min-width: 0; } }

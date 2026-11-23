@@ -12,6 +12,7 @@ import StockManagement from './pages/StockManagement'
 import ExpiryAlerts from './pages/ExpiryAlerts'
 import Suppliers from './pages/Suppliers'
 import PurchaseOrders from './pages/PurchaseOrders'
+import ReferenceLibrary from './pages/ReferenceLibrary'
 import Transfers from './pages/Transfers'
 import Messages from './pages/Messages'
 import Machines from './pages/Machines'
@@ -143,6 +144,7 @@ function App() {
             <Route path="/expiry-alerts" element={<ExpiryAlerts />} />
             <Route path="/suppliers" element={<Suppliers />} />
             <Route path="/purchase-orders" element={<PurchaseOrders profile={profile} />} />
+            <Route path="/reference-library" element={<ReferenceLibrary profile={profile} />} />
             <Route path="/transfers" element={<Transfers />} />
             <Route path="/machines" element={<Machines />} />
             <Route path="/messages" element={<Messages />} />

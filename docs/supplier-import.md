@@ -13,7 +13,9 @@ records with their vendor IDs appended to the names.
 
 The local `supplier_import_sources` table retains original contact records,
 source IDs, destination IDs, export checksum and import time. No supplier data
-is stored in this repository. A database backup exists in the backend's ignored
+was stored in the repository by that import. The subsequently requested
+[Reference Library](reference-library.md) deliberately includes a separate snapshot
+of the existing supplied medicine and supplier lists. A database backup exists in the backend's ignored
 `backups/` directory, named `before-supplier-import-20261012T050251946535Z.sqlite3`.
 
 `scripts/import_suppliers.py` defaults to dry-run. It validates source records,

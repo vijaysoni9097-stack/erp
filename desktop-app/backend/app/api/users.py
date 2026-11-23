@@ -1,6 +1,6 @@
 """Superadmin-only employee administration."""
 from fastapi import Depends, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -17,13 +17,23 @@ from app.services.security import hash_secret
 class CreateUser(PharmacistProfileBase):
     model_config = ConfigDict(extra='forbid')
     role: EmployeeRole = EmployeeRole.pharmacist
-    password: str = Field(min_length=12, max_length=128)
+    phone: str = Field(min_length=1, max_length=30)
+    password: str = Field(min_length=5)
+
+    @field_validator('phone')
+    @classmethod
+    def mobile_username(cls, value):
+        from app.services.customer_mobile import normalize_mobile
+        mobile = normalize_mobile(value)
+        if not mobile:
+            raise ValueError('A mobile number is required')
+        return mobile
 
 
 class AdminPassword(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    new_password: str = Field(min_length=12, max_length=128)
-    confirm_password: str = Field(min_length=12, max_length=128)
+    new_password: str = Field(min_length=5)
+    confirm_password: str = Field(min_length=5)
 
 
 class UserRead(BaseModel):
@@ -31,7 +41,8 @@ class UserRead(BaseModel):
     id: int
     first_name: str
     last_name: str
-    email: str
+    email: str | None
+    phone: str | None
     role: EmployeeRole
 
 
@@ -70,15 +81,17 @@ class UsersAPI(BaseAPI):
 
     @staticmethod
     def create_user(payload: CreateUser, actor=Depends(superadmin), db: Session = Depends(get_db)):
-        if db.scalar(select(PharmacistProfile.id).where(func.lower(PharmacistProfile.email) == payload.email)):
+        if payload.email and db.scalar(select(PharmacistProfile.id).where(func.lower(PharmacistProfile.email) == payload.email)):
             raise HTTPException(409, 'Email address is already in use')
-        user = PharmacistProfile(**payload.model_dump(exclude={'password'}), password_hash=hash_secret(payload.password))
+        from app.services.employee_identity import unique_mobile
+        mobile = unique_mobile(db, payload.phone)
+        user = PharmacistProfile(**payload.model_dump(exclude={'password'}), login_mobile=mobile, password_hash=hash_secret(payload.password))
         db.add(user)
         try:
             db.commit()
         except IntegrityError:
             db.rollback()
-            raise HTTPException(409, 'Email address or professional license number is already in use')
+            raise HTTPException(409, 'Mobile number, email address or professional license number is already in use')
         db.refresh(user)
         from app.services.welcome_email import send_welcome_email
         # Delivery failure must not roll back the account or invite duplicate creation.

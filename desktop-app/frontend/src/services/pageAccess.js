@@ -1,4 +1,4 @@
-export const pharmacistPages = ['/dispense', '/medicines', '/orders', '/settings'];
+export const pharmacistPages = ['/dispense', '/medicines', '/orders', '/settings', '/reference-library'];
 export const canImportData = role => role === 'superadmin';
 export function canAccessPage(role, pathname) {
   if (pathname === '/settings/import' || pathname.startsWith('/settings/import/')) return canImportData(role);

@@ -23,6 +23,7 @@ if (!process.argv.includes('--ui-only')) {
   run(requirePython(), ['-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir',
     '--name', 'pharma-erp-api', '--distpath', 'build/backend', '--workpath', 'build/pyinstaller',
     '--specpath', 'build', '--paths', 'backend', '--collect-submodules', 'app',
+    '--add-data', path.join(root, 'backend/app/data') + path.delimiter + 'app/data',
     '--collect-submodules', 'uvicorn', '--hidden-import', 'sqlalchemy.dialects.sqlite', '--exclude-module', 'psycopg',
     'backend/entry.py'], { env: { ...process.env, PYINSTALLER_CONFIG_DIR: path.join(root, '.cache/pyinstaller') } });
   writeFileSync(path.join(root, 'build/backend/manifest.json'), JSON.stringify({ platform: process.platform, architecture: process.arch }, null, 2) + '\n');

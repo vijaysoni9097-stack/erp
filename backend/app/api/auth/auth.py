@@ -51,12 +51,12 @@ class AuthAPI(BaseAPI):
 
     @staticmethod
     def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)) -> LoginResponse:
-        profile = db.scalar(select(PharmacistProfile).where(
-            func.lower(PharmacistProfile.email) == payload.email.strip().lower()
-        ))
+        identity = (PharmacistProfile.login_mobile == payload.mobile) if payload.mobile else (
+            func.lower(PharmacistProfile.email) == payload.email.strip().lower())
+        profile = db.scalar(select(PharmacistProfile).where(identity))
         valid = verify_secret(payload.password, profile.password_hash if profile and profile.password_hash else DUMMY_HASH)
         if not valid or profile is None or profile.password_hash is None:
-            raise HTTPException(status_code=401, detail="Invalid email or password",
+            raise HTTPException(status_code=401, detail="Invalid mobile number, email or password",
                                 headers={"WWW-Authenticate": "Bearer"})
         from app.config import get_settings
         token, expires_at = create_session(db, profile)

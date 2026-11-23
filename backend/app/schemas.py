@@ -44,6 +44,12 @@ class MedicineRead(MedicineCreate, ORMModel):
     created_at: datetime
 
 
+class MedicineDetailsUpdate(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    name: str = Field(min_length=2, max_length=150)
+    generic_name: str | None = Field(default=None, max_length=150)
+
+
 class StockAdjustment(BaseModel):
     quantity_change: int = Field(description="Positive to receive stock; negative to remove stock")
     note: str | None = Field(default=None, max_length=500)
@@ -215,6 +221,8 @@ class PharmacistProfileBase(BaseModel):
     @field_validator('email')
     @classmethod
     def normalize_email(cls, value):
+        if value is None or not value.strip():
+            return None
         value = value.strip().lower()
         if value.count('@') != 1 or not all(value.split('@')) or any(c.isspace() for c in value):
             raise ValueError('Enter a valid email address')
@@ -222,7 +230,7 @@ class PharmacistProfileBase(BaseModel):
 
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=100)
-    email: str = Field(min_length=3, max_length=150)
+    email: str | None = Field(default=None, max_length=150)
     phone: str | None = Field(default=None, max_length=30)
     license_number: str = Field(min_length=1, max_length=100)
     pharmacy_name: str = Field(min_length=1, max_length=150)
@@ -240,6 +248,12 @@ class PharmacistProfileBase(BaseModel):
 class EmployeeProfileUpdate(PharmacistProfileBase):
     model_config = ConfigDict(extra='forbid')
 
+    @field_validator('phone', mode='before')
+    @classmethod
+    def mobile(cls, value):
+        from app.services.customer_mobile import normalize_mobile
+        return normalize_mobile(value)
+
 
 class PharmacistProfileRead(PharmacistProfileBase, ORMModel):
     role: EmployeeRole
@@ -249,9 +263,9 @@ class PharmacistProfileRead(PharmacistProfileBase, ORMModel):
 
 
 class PasswordChange(BaseModel):
-    current_password: str | None = Field(default=None, min_length=1, max_length=128)
-    new_password: str = Field(min_length=12, max_length=128)
-    confirm_password: str = Field(min_length=12, max_length=128)
+    current_password: str | None = Field(default=None, min_length=1)
+    new_password: str = Field(min_length=5)
+    confirm_password: str = Field(min_length=5)
 
     @model_validator(mode="after")
     def passwords_match(self) -> "PasswordChange":
@@ -266,8 +280,8 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=32, max_length=128)
-    new_password: str = Field(min_length=12, max_length=128)
-    confirm_password: str = Field(min_length=12, max_length=128)
+    new_password: str = Field(min_length=5)
+    confirm_password: str = Field(min_length=5)
 
     @model_validator(mode="after")
     def passwords_match(self) -> "ResetPasswordRequest":
@@ -281,8 +295,20 @@ class ForgotPasswordResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=150)
-    password: str = Field(min_length=1, max_length=128)
+    email: str | None = Field(default=None, min_length=3, max_length=150)
+    mobile: str | None = Field(default=None, max_length=30)
+    password: str = Field(min_length=5)
+
+    @model_validator(mode='after')
+    def login_identity(self):
+        if bool(self.email) == bool(self.mobile):
+            raise ValueError('Enter a mobile number or an existing account email')
+        if self.mobile:
+            from app.services.customer_mobile import normalize_mobile
+            self.mobile = normalize_mobile(self.mobile)
+            if not self.mobile:
+                raise ValueError('Enter your mobile number')
+        return self
 
 
 class LoginResponse(BaseModel):

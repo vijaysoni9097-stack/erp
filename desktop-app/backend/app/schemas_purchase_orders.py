@@ -5,10 +5,18 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class PurchaseItemCreate(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    medicine_id: int = Field(gt=0)
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    medicine_id: int | None = Field(default=None, gt=0)
+    medicine_name: str | None = Field(default=None, min_length=2, max_length=150)
+    unit: str = Field(default='number', min_length=1, max_length=30)
     quantity: int = Field(gt=0, le=2147483647, strict=True)
-    unit_price: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    unit_price: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+
+    @model_validator(mode='after')
+    def item_identity(self):
+        if (self.medicine_id is None) == (self.medicine_name is None):
+            raise ValueError('Choose an existing medicine or enter a new medicine name')
+        return self
 
 
 class PurchaseOrderCreate(BaseModel):
@@ -22,7 +30,8 @@ class PurchaseOrderCreate(BaseModel):
 
     @model_validator(mode='after')
     def unique_items(self):
-        if len({item.medicine_id for item in self.items}) != len(self.items):
+        keys = [('id', item.medicine_id) if item.medicine_id else ('name', ' '.join(item.medicine_name.casefold().split())) for item in self.items]
+        if len(set(keys)) != len(keys):
             raise ValueError('Each medicine must appear only once')
         return self
 
@@ -30,13 +39,14 @@ class PurchaseOrderCreate(BaseModel):
 class PurchaseItemRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    medicine_id: int
+    medicine_id: int | None
     medicine_name: str
     sku: str
     batch_number: str
+    unit: str
     quantity: int
-    unit_price: Decimal
-    line_total: Decimal
+    unit_price: Decimal | None
+    line_total: Decimal | None
 
 
 class PurchaseOrderRead(BaseModel):
@@ -50,13 +60,16 @@ class PurchaseOrderRead(BaseModel):
     status: str
     expected_delivery: date | None
     notes: str | None
-    total_amount: Decimal
+    total_amount: Decimal | None
     created_at: datetime
     items: list[PurchaseItemRead]
 
 
 class ReceiptItemCreate(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    medicine_id: int | None = Field(default=None, gt=0)
+    medicine_name: str | None = Field(default=None, min_length=2, max_length=150)
+    generic_name: str | None = Field(default=None, max_length=150)
     batch_number: str | None = Field(default=None, min_length=1, max_length=80)
     expiry_date: date | None = None
     unit: str | None = Field(default=None, min_length=1, max_length=30)

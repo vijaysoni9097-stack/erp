@@ -54,7 +54,10 @@ class PurchaseOrderAPI(BaseAPI):
     @staticmethod
     def post(payload: PurchaseOrderCreate, actor=Depends(get_current_profile), db: Session = Depends(get_db)):
         require_purchasing(actor)
-        fingerprint = sha256(payload.model_dump_json().encode()).hexdigest()
+        # Preserve retry fingerprints for orders submitted before provisional items.
+        exclusions = {i: {'medicine_name', 'unit'} for i, item in enumerate(payload.items)
+                      if item.medicine_id is not None and 'unit' not in item.model_fields_set}
+        fingerprint = sha256(payload.model_dump_json(exclude={'items': exclusions}).encode()).hexdigest()
         prior = db.scalar(select(PurchaseOrder).where(PurchaseOrder.request_id == str(payload.request_id)))
         if prior:
             return replay(prior, actor, fingerprint)
@@ -64,21 +67,25 @@ class PurchaseOrderAPI(BaseAPI):
         supplier = db.scalar(select(Supplier).where(Supplier.id == payload.supplier_id, ~Supplier.id.in_(deleted_suppliers)))
         if supplier is None:
             raise HTTPException(404, 'Supplier is unavailable')
-        medicine_ids = [item.medicine_id for item in payload.items]
+        medicine_ids = [item.medicine_id for item in payload.items if item.medicine_id is not None]
         deleted_medicines = select(SyncIdentity.local_id).where(SyncIdentity.entity == 'medicines', SyncIdentity.deleted == True)
         catalog = {medicine.id: medicine for medicine in db.scalars(select(Medicine).where(Medicine.id.in_(medicine_ids), ~Medicine.id.in_(deleted_medicines)))}
         if len(catalog) != len(medicine_ids):
             raise HTTPException(404, 'One or more medicines are unavailable')
-        total = sum((item.quantity * item.unit_price for item in payload.items), Decimal('0.00'))
-        if total > Decimal('9999999999.99'):
+        priced_total = sum((item.quantity * item.unit_price for item in payload.items if item.unit_price is not None), Decimal('0.00'))
+        if priced_total > Decimal('9999999999.99'):
             raise HTTPException(422, 'Purchase order total exceeds the supported amount')
+        total = priced_total if all(item.unit_price is not None for item in payload.items) else None
         order = PurchaseOrder(request_id=str(payload.request_id), request_hash=fingerprint, created_by=actor.id,
                               supplier_id=supplier.id, supplier_name=supplier.name, currency=payload.currency,
                               expected_delivery=payload.expected_delivery, notes=payload.notes,
                               total_amount=total, status='pending_approval')
-        order.items = [PurchaseOrderItem(medicine_id=item.medicine_id, medicine_name=catalog[item.medicine_id].name,
-                       sku=catalog[item.medicine_id].sku, batch_number=catalog[item.medicine_id].batch_number,
-                       quantity=item.quantity, unit_price=item.unit_price, line_total=item.quantity * item.unit_price)
+        order.items = [PurchaseOrderItem(medicine_id=item.medicine_id,
+                       medicine_name=catalog[item.medicine_id].name if item.medicine_id else item.medicine_name,
+                       sku=catalog[item.medicine_id].sku if item.medicine_id else '',
+                       batch_number=catalog[item.medicine_id].batch_number if item.medicine_id else '',
+                       unit=item.unit, quantity=item.quantity, unit_price=item.unit_price,
+                       line_total=item.quantity * item.unit_price if item.unit_price is not None else None)
                        for item in payload.items]
         db.add(order)
         try:
@@ -111,13 +118,13 @@ class PurchaseOrderAPI(BaseAPI):
         from app.models.purchase_orders import PurchaseReceipt
         if db.scalar(select(PurchaseReceipt.id).where(PurchaseReceipt.order_id == order_id).limit(1)):
             raise HTTPException(409, 'An order with receipts cannot be changed')
-        total = sum((item.unit_price * quantities[item.id] for item in order.items), Decimal('0.00'))
+        total = sum((item.unit_price * quantities[item.id] for item in order.items if item.unit_price is not None), Decimal('0.00'))
         if total > Decimal('9999999999.99'):
             raise HTTPException(422, 'Purchase order total exceeds the supported amount')
         for item in order.items:
             item.quantity = quantities[item.id]
-            item.line_total = item.unit_price * item.quantity
-        order.total_amount = total
+            item.line_total = item.unit_price * item.quantity if item.unit_price is not None else None
+        order.total_amount = total if all(item.unit_price is not None for item in order.items) else None
         order.status = 'approved'
         db.commit()
         db.refresh(order)

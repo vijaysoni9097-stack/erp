@@ -15,10 +15,11 @@ from app.models.sync import SyncIdentity
 from app.schemas import CustomerCreate, MedicineCreate, SupplierCreate
 from app.services.customer_mobile import normalize_mobile
 from app.services.financial_import import FINANCIAL_SPECS, financial_preview, prepare_financial
+from app.services.opening_import import OPENING_SPECS, prepare_opening
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 5000
-ImportKind = Literal['suppliers', 'medicines', 'customers', 'sales', 'opening_balances']
+ImportKind = Literal['suppliers', 'medicines', 'opening_stock', 'opening_cash', 'customers', 'sales', 'opening_balances']
 
 
 class ImportRequest(BaseModel):
@@ -79,6 +80,7 @@ SPECS = {
                               'unit', 'supplier_name']),
     'customers': (CustomerRow, ['full_name', 'phone', 'email', 'date_of_birth']),
     **FINANCIAL_SPECS,
+    **OPENING_SPECS,
 }
 
 
@@ -122,7 +124,7 @@ def parse_csv(payload, error):
                 error(line, 'Column count does not match the header')
                 continue
             raw = {key: value.strip() for key, value in zip(header, values) if value.strip()}
-            supplier_name = raw.pop('supplier_name', None) if payload.kind == 'medicines' else None
+            supplier_name = raw.pop('supplier_name', None) if payload.kind in ('medicines', 'opening_stock') else None
             try:
                 row = schema.model_validate(raw)
             except ValidationError as exc:
@@ -153,6 +155,10 @@ def prepare_import(db, payload):
             errors.append(dict(row=line, message=message))
 
     validated, count = parse_csv(payload, error)
+    if payload.kind in OPENING_SPECS:
+        rows, preview = prepare_opening(db, payload.kind, validated, error)
+        return dict(valid=error_count == 0, already_imported=False, row_count=count, record_count=len(rows),
+                    errors=errors, error_count=error_count, preview=preview), rows
     if payload.kind in FINANCIAL_SPECS:
         rows = prepare_financial(db, payload.kind, [(line, row) for line, row, _ in validated], error)
         return dict(valid=error_count == 0, already_imported=False, row_count=count, record_count=len(rows),

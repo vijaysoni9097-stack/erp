@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.database import Base, SessionLocal, engine
-from app.migrations import migrate_employee_table, migrate_medicine_unit
+from app.migrations import migrate_employee_table, migrate_medicine_unit, migrate_provisional_purchase_items, migrate_mobile_login
 from app.services.settings import seed_settings
 
 
@@ -17,7 +17,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     initialize_schema()
     migrate_employee_table(engine)
     Base.metadata.create_all(bind=engine)
+    migrate_mobile_login(engine)
     migrate_medicine_unit(engine)
+    migrate_provisional_purchase_items(engine)
     with SessionLocal() as db:
         seed_settings(db)
     import asyncio

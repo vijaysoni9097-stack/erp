@@ -193,7 +193,7 @@ class AuthTests(unittest.TestCase):
                 reset = db.scalar(select(PasswordResetToken))
                 self.assertEqual(reset.token_hash, sha256(token.encode()).hexdigest())
             self.assertEqual(self.complete_reset('x' * 43).status_code, 400)
-            self.assertEqual(self.complete_reset(token, 'short').status_code, 422)
+            self.assertEqual(self.complete_reset(token, 'four').status_code, 422)
             self.assertEqual(self.complete_reset(token).status_code, 204)
             self.assertEqual(self.complete_reset(token).status_code, 400)
             self.assertEqual(self.client.get('/api/v1/auth/me', headers=headers).status_code, 401)

@@ -9,12 +9,13 @@ from app.api.base import BaseAPI, RouteDefinition
 from app.api.common import get_or_404
 from app.database import get_db
 from app.models import Medicine, StockMovement, StockMovementType, Supplier
-from app.schemas import MedicineCreate, MedicineRead, StockAdjustment, StockMovementRead
+from app.schemas import MedicineCreate, MedicineRead, MedicineDetailsUpdate, StockAdjustment, StockMovementRead
 
 
 class MedicineAPI(BaseAPI):
-    methods = ["GET", "POST"]
+    methods = ["GET", "POST", "PATCH"]
     routes = [
+        RouteDefinition('/api/v1/medicines/{medicine_id}/details', 'patch_details', 'PATCH', response_model=MedicineRead, tags=['Medicines']),
         RouteDefinition('/api/v1/medicines/expiring-soon', 'expiring_soon', 'GET', tags=['Medicines']),
         RouteDefinition("/api/v1/medicines/expiry-alerts", "expiry_alerts", "GET", tags=["Medicines"]),
         RouteDefinition("/api/v1/medicines", "get", "GET", response_model=list[MedicineRead], tags=["Medicines"]),
@@ -25,6 +26,20 @@ class MedicineAPI(BaseAPI):
         RouteDefinition("/api/v1/medicines/{medicine_id}/movements", "get_movements", "GET",
                         response_model=list[StockMovementRead], tags=["Medicines"]),
     ]
+
+    @staticmethod
+    def patch_details(medicine_id: int, payload: MedicineDetailsUpdate, db: Session = Depends(get_db)):
+        from app.database import lock_inventory
+        lock_inventory(db)
+        medicine = db.scalar(select(Medicine).where(Medicine.id == medicine_id,
+            ~Medicine.id.in_(select(SyncIdentity.local_id).where(SyncIdentity.entity == 'medicines', SyncIdentity.deleted == True))).with_for_update())
+        if medicine is None:
+            raise HTTPException(404, 'Medicine is unavailable')
+        medicine.name = payload.name
+        medicine.generic_name = payload.generic_name or None
+        db.commit()
+        db.refresh(medicine)
+        return medicine
 
     @staticmethod
     def expiring_soon(today: date | None = None, db: Session = Depends(get_db)):

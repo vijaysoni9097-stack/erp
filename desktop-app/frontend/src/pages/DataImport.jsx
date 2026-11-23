@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import '../styles/DataImport.css';
 
 const types = [
-  ['suppliers', 'Suppliers'],
+  ['suppliers', 'Suppliers (bulk)'],
+  ['opening_stock', 'Existing / opening stock (bulk)'],
+  ['opening_cash', 'Opening cash in hand'],
   ['medicines', 'Medicines and opening stock'],
   ['customers', 'Customers / patients'],
   ['sales', 'Historical sales / invoices'],
@@ -25,6 +27,17 @@ export default function DataImport() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [openingCash, setOpeningCash] = useState(null);
+  const [cashError, setCashError] = useState('');
+  const [cashRevision, setCashRevision] = useState(0);
+  useEffect(() => {
+    if (kind !== 'opening_cash') return;
+    const controller = new AbortController();
+    setCashError('');
+    api.get('/data-import/opening-cash', { signal: controller.signal }).then(({ data }) => { if (!controller.signal.aborted) setOpeningCash(data); })
+      .catch(() => { if (!controller.signal.aborted) setCashError('Could not load the saved opening cash.'); });
+    return () => controller.abort();
+  }, [kind, cashRevision]);
 
   function clearReview() {
     setPayload(null);
@@ -33,15 +46,15 @@ export default function DataImport() {
     setNotice('');
   }
 
-  async function downloadTemplate() {
+  async function downloadTemplate(sample = false) {
     setBusy('template');
     setError('');
     try {
-      const { data } = await api.get(`/data-import/templates/${kind}`, { responseType: 'blob' });
+      const { data } = await api.get(`/data-import/templates/${kind}`, { responseType: 'blob', params: { sample } });
       const url = URL.createObjectURL(data);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${kind}-import-template.csv`;
+      link.download = `${kind}-import-${sample ? 'sample' : 'template'}.csv`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
@@ -93,6 +106,7 @@ export default function DataImport() {
         ? `This file was already imported (${data.imported} records). No duplicates were added.`
         : `Imported ${data.imported} records successfully. Import reference: ${data.import_id}.`);
       setPreview(current => ({ ...current, already_imported: true }));
+      if (kind === 'opening_cash') setCashRevision(value => value + 1);
     } catch (err) {
       const detail = err.response?.data?.detail;
       if (detail && typeof detail === 'object' && !Array.isArray(detail) && detail.errors) {
@@ -110,7 +124,7 @@ export default function DataImport() {
   const columns = Object.keys(preview?.preview?.[0] || {});
   return <section className="data-import">
     <h2>Import Existing Data</h2>
-    <p>Bring a new pharmacy’s records across from another software package. Import suppliers, medicines with current opening stock, and customers first. Then import historical invoices and any opening customer balances.</p>
+    <p>Bring a new pharmacy’s records across from another software package. Import suppliers and current stock, record opening cash in hand, and import customers first. Then import historical invoices and any opening customer balances.</p>
     <p className="inline-note">Superadmin access only. Use a CSV UTF-8 file with up to 5,000 rows and 2 MB per file.</p>
     <form onSubmit={validate}>
       <fieldset disabled={Boolean(busy)}>
@@ -120,9 +134,12 @@ export default function DataImport() {
             {types.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>
-        <button className="secondary-button" type="button" onClick={downloadTemplate}>Download CSV Template</button>
-        <p className="inline-note">Keep the template column names. Dates use YYYY-MM-DD. Prices use decimal numbers without currency symbols or commas. Leave optional cells blank.</p>
+        <button className="secondary-button" type="button" onClick={() => downloadTemplate()}>Download Blank CSV Template</button>
+        <button className="secondary-button" type="button" onClick={() => downloadTemplate(true)}>Download Sample CSV</button>
+        <p className="inline-note">Replace sample rows with your own data before importing. Keep the template column names. Dates use YYYY-MM-DD. Prices use decimal numbers without currency symbols or commas. Leave optional cells blank.</p>
         {kind === 'medicines' && <p className="inline-note">Required: name, sku, batch_number, expiry_date, purchase_price, selling_price. Use a unique SKU for each batch. stock_quantity is the opening quantity (defaults to 0), unit defaults to number, and reorder_level defaults to 10. supplier_name must match an existing supplier.</p>}
+        {kind === 'opening_stock' && <p className="inline-note">Required: sku and stock_quantity. Existing SKUs must be active, with zero stock and no stock history. For a new batch, also supply name, batch_number, expiry_date, purchase_price and selling_price. Import suppliers first to use supplier_name. Each SKU appears once; opening stock is recorded once per batch.</p>}
+        {kind === 'opening_cash' && <><p className="inline-note">Use one row for the shop’s total counted cash at migration: reference, as_of, amount, currency. as_of needs a timestamp with timezone; amount can be zero. Opening cash is saved once and is excluded from sales revenue.</p>{openingCash && <p role="status">Recorded opening cash in hand: <strong>{openingCash.currency} {openingCash.amount}</strong> as of {new Date(openingCash.as_of).toLocaleString()} · {openingCash.reference}</p>}{cashError && <p role="alert">{cashError} <button type="button" onClick={() => setCashRevision(value => value + 1)}>Retry</button></p>}</>}
         {kind === 'suppliers' && <p className="inline-note">Required: name. Supplier names must be unique.</p>}
         {kind === 'customers' && <p className="inline-note">Required: full_name. Indian mobile numbers without a country code use +91; include the country code for other countries. Shared family numbers are allowed for different names.</p>}
         {kind === 'sales' && <>
@@ -158,7 +175,7 @@ export default function DataImport() {
           <tbody>{preview.preview.map((row, index) => <tr key={index}>{columns.map(column => <td key={column}>{row[column] ?? '—'}</td>)}</tr>)}</tbody>
         </table></div>
       </>}
-      <p className="inline-note">Import adds new records. Medicine opening quantities create stock movements; historical invoices and balances leave current stock unchanged. Existing records are never overwritten. Every row must pass validation before the file can be imported.</p>
+      <p className="inline-note">Every row must pass validation before importing. Opening stock creates stock movements and can initialize an unused zero-stock batch. Opening cash records the shop’s cash baseline. Historical invoices and customer balances leave current stock unchanged.</p>
       {preview.valid && <button type="button" className="primary-button" disabled={Boolean(busy)} onClick={commit}>Import {preview.record_count} {kind === 'sales' ? 'Invoices' : 'Records'}</button>}
     </div>}
   </section>;

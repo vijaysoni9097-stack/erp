@@ -38,6 +38,10 @@ Vite reads environment files from `frontend/`; restart it after changing them. S
 
 ## Backend development
 
+Sign-in uses mobile number and password; email is optional for new accounts.
+Passwords require at least five characters with no application maximum. Existing
+email sign-in is retained. See [account setup and migration](docs/authentication.md).
+
 Use Python 3.11+. On macOS/Linux:
 
 ```sh
@@ -64,6 +68,10 @@ npm run test:backend
 The backend test launcher runs in an isolated temporary directory and database, with no developer `.env` loaded. CI uses the same launcher. A frontend lint command is retained; it requires the native oxlint dependency installed for your machine.
 
 ## Migrating existing data
+
+Every signed-in user can browse **Reference Library → Medicine Directory / Supplier
+Directory**. It ships the existing supplied catalog separately from shop stock and
+supports starting POs and explicitly adding suppliers. See [Reference Library](docs/reference-library.md).
 
 Superadmins can use **Settings → Import Existing Data** to download CSV templates, validate and import suppliers, medicines/current opening stock, customers, historical invoices and opening customer balances. See [the migration guide](docs/data-import.md) for column definitions, import order and balance reconciliation.
 

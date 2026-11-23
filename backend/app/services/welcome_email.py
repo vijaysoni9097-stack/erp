@@ -10,6 +10,8 @@ logger = logging.getLogger(__name__)
 
 
 def send_welcome_email(user) -> str:
+    if not user.email:
+        return 'not_provided'
     settings = get_settings()
     if not settings.smtp_host or not settings.smtp_from_email:
         return 'not_configured'
@@ -23,7 +25,7 @@ def send_welcome_email(user) -> str:
         role = getattr(user.role, 'value', user.role)
         body = (f'Hello {user.first_name} {user.last_name},\n\n'
                 f'Your account at {user.pharmacy_name} has been created.\n'
-                f'Sign-in email: {user.email}\nRole: {role}\n\n')
+                f'Sign-in mobile: {user.phone or "Contact your administrator"}\nRole: {role}\n\n')
         url = urlsplit(settings.user_login_url or '')
         if url.scheme in ('http', 'https') and url.netloc:
             body += f'Sign in: {settings.user_login_url}\n\n'

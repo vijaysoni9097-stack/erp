@@ -18,7 +18,7 @@ class PurchaseOrder(Base):
     status: Mapped[str] = mapped_column(String(30), default='pending_approval', index=True)
     expected_delivery: Mapped[date | None] = mapped_column(Date())
     notes: Mapped[str | None] = mapped_column(Text())
-    total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    total_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     created_at: Mapped[datetime] = mapped_column(DateTime(), server_default=func.now(), index=True)
     items: Mapped[list['PurchaseOrderItem']] = relationship(cascade='all, delete-orphan', order_by='PurchaseOrderItem.id')
 
@@ -27,13 +27,14 @@ class PurchaseOrderItem(Base):
     __tablename__ = 'purchase_order_items'
     id: Mapped[int] = mapped_column(primary_key=True)
     order_id: Mapped[int] = mapped_column(ForeignKey('purchase_orders.id', ondelete='CASCADE'), index=True)
-    medicine_id: Mapped[int] = mapped_column(ForeignKey('medicines.id'))
+    medicine_id: Mapped[int | None] = mapped_column(ForeignKey('medicines.id'))
     medicine_name: Mapped[str] = mapped_column(String(150))
     sku: Mapped[str] = mapped_column(String(50))
     batch_number: Mapped[str] = mapped_column(String(80))
+    unit: Mapped[str] = mapped_column(String(30), default='number', server_default='number')
     quantity: Mapped[int] = mapped_column(Integer())
-    unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
-    line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    unit_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    line_total: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
 
 
 class PurchaseReceipt(Base):
@@ -52,4 +53,5 @@ class PurchaseReceiptItem(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     receipt_id: Mapped[int] = mapped_column(ForeignKey('purchase_receipts.id'))
     order_item_id: Mapped[int] = mapped_column(ForeignKey('purchase_order_items.id'), index=True)
+    medicine_id: Mapped[int | None] = mapped_column(ForeignKey('medicines.id'))
     quantity: Mapped[int] = mapped_column(Integer())

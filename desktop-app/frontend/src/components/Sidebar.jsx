@@ -7,6 +7,7 @@ const navigation = [
   { label: "Dispensing", path: "/dispense", icon: "fa-prescription-bottle-medical", dispensingOnly: true },
   { label: "Dashboard", path: "/dashboard", icon: "fa-table-cells-large" },
   { label: "Medicines", path: "/medicines", icon: "fa-pills" },
+  { label: "Reference Library", path: "/reference-library", icon: "fa-book-medical" },
   { label: "Inventory", icon: "fa-boxes-stacked", children: [["Stock Management", "/stock-management"], ["Expiry Alerts", "/expiry-alerts"], ["Suppliers", "/suppliers"], ["Purchase Orders", "/purchase-orders"], ["Transfers", "/transfers"]] },
   { label: "Orders", path: "/orders", icon: "fa-cart-shopping" },
   { label: "Messages", path: "/messages", icon: "fa-message", unavailable: true },

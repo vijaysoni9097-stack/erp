@@ -19,22 +19,22 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
     await window.webContents.executeJavaScript(`document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))`);
     fs.writeFileSync(path.join(output, name + '.png'), (await window.capturePage()).toPNG());
   };
-  await until(window, `document.querySelector('#setup-email') !== null`, 'initial setup');
+  await until(window, `document.querySelector('#setup-phone') !== null`, 'initial setup');
   await capture('01-first-run');
-  const credentials = { first_name: 'Desktop', last_name: 'Owner', email: 'desktop-test@example.com',
+  const credentials = { first_name: 'Desktop', last_name: 'Owner', phone: '9123456780', email: '',
     pharmacy_name: 'Desktop Test Pharmacy', license_number: 'DESKTOP-TEST',
-    password: 'DesktopSmokePassword123!', confirm_password: 'DesktopSmokePassword123!' };
+    password: '12345', confirm_password: '12345' };
   await window.webContents.executeJavaScript(`(() => {
     const values = ${JSON.stringify(credentials)};
     for (const [name, value] of Object.entries(values)) document.querySelector('#setup-' + name).value = value;
     document.querySelector('form').requestSubmit();
   })()`);
-  await until(window, `document.querySelector('#login-email') !== null`, 'unchanged login screen');
+  await until(window, `document.querySelector('#login-username') !== null`, 'mobile login screen');
   await capture('02-login');
   const login = async () => {
     await window.webContents.executeJavaScript(`(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-      for (const [id, value] of [['login-email', ${JSON.stringify(credentials.email)}], ['login-password', ${JSON.stringify(credentials.password)}]]) {
+      for (const [id, value] of [['login-username', ${JSON.stringify(credentials.phone)}], ['login-password', ${JSON.stringify(credentials.password)}]]) {
         const input = document.getElementById(id); setter.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true }));
       }
       await new Promise(requestAnimationFrame); document.querySelector('form').requestSubmit();
@@ -48,46 +48,94 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
   const image = await window.webContents.executeJavaScript(`fetch('/assets/login-showcase.jpg').then(response => response.status)`);
   assert.equal(image, 200);
   assert.equal((await fetch(backend.origin + '/desktop/status')).status, 403);
-  let auth = await backend.request('/api/v1/auth/login', { method: 'POST', body: { email: credentials.email, password: credentials.password } });
+  let auth = await backend.request('/api/v1/auth/login', { method: 'POST', body: { mobile: credentials.phone, password: credentials.password } });
   const medicine = await backend.request('/api/v1/medicines', { method: 'POST', bearer: auth.access_token,
     body: { name: 'Desktop Medicine', sku: 'DESKTOP-1', batch_number: 'LOCAL-B1', expiry_date: '2035-12-31', purchase_price: '5.00', selling_price: '10.00', stock_quantity: 20 } });
   const checkout = { request_id: randomUUID(), patient_name: 'Desktop Patient', customer_mobile: '9876543210',
     items: [{ medicine_id: medicine.id, quantity: 2 }], payment: { method: 'cash', tendered: '20', confirmed: true } };
   await backend.request('/api/v1/sales/checkout', { method: 'POST', bearer: auth.access_token, body: checkout });
-  const pages = ['/medicines', '/stock-management', '/suppliers', '/orders', '/purchase-orders', '/expiry-alerts', '/users', '/settings/company', '/settings/import'];
+  const pages = ['/reference-library', '/medicines', '/stock-management', '/suppliers', '/orders', '/purchase-orders', '/expiry-alerts', '/users', '/settings/company', '/settings/import'];
   for (const route of pages) {
     await window.loadURL(backend.origin + route);
     await until(window, `document.querySelector('.navbar-top') !== null && document.querySelector('main h1') !== null`, route);
   }
   await until(window, `document.querySelector('#import-file') !== null`, 'migration importer');
-  await window.webContents.executeJavaScript(`(() => {
-    const transfer = new DataTransfer(); transfer.items.add(new File(['name\\nDesktop Imported Supplier\\n'], 'desktop-suppliers.csv', { type: 'text/csv' }));
-    const input = document.getElementById('import-file'); input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true }));
-  })()`);
-  await window.webContents.executeJavaScript(`document.querySelector('.data-import form').requestSubmit()`);
-  await until(window, `document.querySelector('.import-review .primary-button') !== null`, 'CSV preview');
-  await capture('04-import-preview');
-  await window.webContents.executeJavaScript(`document.querySelector('.import-review .primary-button').click()`);
-  await until(window, `document.querySelector('.data-import')?.textContent.includes('Imported 1 records successfully')`, 'CSV commit');
+  const importCsv = async (kind, content) => {
+    await window.webContents.executeJavaScript(`(() => {
+      const select = document.getElementById('import-kind');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, ${JSON.stringify(kind)});
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await window.webContents.executeJavaScript(`new Promise(requestAnimationFrame)`);
+    await window.webContents.executeJavaScript(`(() => {
+      const transfer = new DataTransfer(); transfer.items.add(new File([${JSON.stringify(content)}], 'desktop-' + ${JSON.stringify(kind)} + '.csv', { type: 'text/csv' }));
+      const input = document.getElementById('import-file'); input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await window.webContents.executeJavaScript(`document.querySelector('.data-import form').requestSubmit()`);
+    await until(window, `document.querySelector('.import-review .primary-button') !== null`, kind + ' CSV preview');
+    await capture('04-import-' + kind);
+    await window.webContents.executeJavaScript(`document.querySelector('.import-review .primary-button').click()`);
+    await until(window, `document.querySelector('.data-import')?.textContent.includes('Imported 1 records successfully')`, kind + ' CSV commit');
+  };
+  await importCsv('suppliers', ['name', 'Desktop Imported Supplier', ''].join(String.fromCharCode(10)));
+  for (const kind of ['opening_stock', 'opening_cash']) {
+    const sample = await fetch(backend.origin + '/api/v1/data-import/templates/' + kind + '?sample=true', {
+      headers: { 'X-Pharma-Desktop-Key': backend.key, Authorization: 'Bearer ' + auth.access_token },
+    });
+    assert.equal(sample.status, 200);
+    await importCsv(kind, await sample.text());
+  }
+  const reference = await backend.request('/api/v1/reference-library/medicines', { bearer: auth.access_token });
+  assert.equal(reference.supplied_count, 6736);
+  const suppliers = await backend.request('/api/v1/suppliers', { bearer: auth.access_token });
+  const order = await backend.request('/api/v1/purchase-orders', { method: 'POST', bearer: auth.access_token,
+    body: { request_id: randomUUID(), supplier_id: suppliers[0].id, currency: 'INR',
+      items: [{ medicine_name: 'Desktop New Item', unit: 'bottle', quantity: 2 }] } });
+  assert.equal(order.items[0].medicine_id, null);
+  assert.equal(order.status, 'pending_approval');
+  assert.equal((await backend.request('/api/v1/medicines', { bearer: auth.access_token })).length, 2);
   const backup = await backend.request('/desktop/control/backup', { method: 'POST', control: true });
   assert.ok(fs.existsSync(backup.path));
   await backend.stop();
   await launchBackend();
   backend = getBackend();
   assert.equal(backend.setupRequired, false);
-  auth = await backend.request('/api/v1/auth/login', { method: 'POST', body: { email: credentials.email, password: credentials.password } });
+  auth = await backend.request('/api/v1/auth/login', { method: 'POST', body: { mobile: credentials.phone, password: credentials.password } });
   const saved = await backend.request('/api/v1/medicines', { bearer: auth.access_token });
-  assert.equal(saved[0].stock_quantity, 18);
+  assert.equal(saved.find(item => item.id === medicine.id).stock_quantity, 18);
+  assert.equal(saved.find(item => item.sku === 'EXAMPLE-001').stock_quantity, 25);
+  assert.equal((await backend.request('/api/v1/data-import/opening-cash', { bearer: auth.access_token })).amount, '1000.00');
+  assert.equal((await backend.request('/api/v1/purchase-orders', { bearer: auth.access_token }))[0].items[0].medicine_id, null);
   assert.equal((await backend.request('/api/v1/sales', { bearer: auth.access_token })).length, 1);
   assert.equal((await backend.request('/api/v1/suppliers', { bearer: auth.access_token })).length, 1);
   await window.loadURL(backend.origin + '/login');
-  await until(window, `document.querySelector('#login-email') !== null`, 'login after restart');
+  await until(window, `document.querySelector('#login-username') !== null`, 'login after restart');
+  const { Menu, dialog } = require('electron');
+  const resetItem = Menu.getApplicationMenu().items.find(item => item.label === 'File').submenu.items
+    .find(item => item.label === 'Reset Local Owner Password…');
+  assert.ok(resetItem);
+  const originalDialog = dialog.showMessageBox;
+  dialog.showMessageBox = async () => ({ response: 1 });
+  try { await resetItem.click(); } finally { dialog.showMessageBox = originalDialog; }
+  await until(window, `document.querySelector('#reset-password') !== null`, 'offline owner recovery form');
+  await capture('06-local-owner-password-reset');
+  credentials.password = 'new55';
+  await window.webContents.executeJavaScript(`(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    for (const id of ['reset-password', 'reset-confirmation']) {
+      const input = document.getElementById(id); setter.call(input, 'new55'); input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    await new Promise(requestAnimationFrame); document.querySelector('form').requestSubmit();
+  })()`);
+  await until(window, `document.querySelector('.recovery-page')?.textContent.includes('Your password has been reset')`, 'offline password saved');
+  await window.loadURL(backend.origin + '/login');
+  await until(window, `document.querySelector('#login-username') !== null`, 'new password sign-in');
   await login();
   await until(window, `document.querySelector('.dashboard-update')?.textContent.includes('Updated ')`, 'persistent dashboard data');
   await capture('05-persistent-dashboard');
   fs.writeFileSync(path.join(output, 'smoke-result.json'), JSON.stringify({ passed: true,
     checks: ['first-run UI', 'login UI', 'superadmin dashboard', 'renderer isolation', 'bundled login image',
-      'loopback API guard', 'billing and stock ledger', ...pages, 'CSV preview and commit', 'database backup', 'persistence after backend restart'],
+      'loopback API guard', 'billing and stock ledger', ...pages, 'supplier CSV preview and commit', 'sample CSV templates', 'opening stock import', 'opening cash import', 'name-only PO', 'offline reference library', 'database backup', 'offline owner password reset through native File menu', 'persistence after backend restart'],
     platform: process.platform, architecture: process.arch, version: app.getVersion() }, null, 2) + '\n');
   process.stdout.write(`Desktop smoke test passed. Screenshots and report: ${output}\n`);
   app.quit();

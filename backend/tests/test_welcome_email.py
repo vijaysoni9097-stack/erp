@@ -7,7 +7,7 @@ from app.services.welcome_email import send_welcome_email
 
 class WelcomeEmailTests(unittest.TestCase):
     def setUp(self):
-        self.user = SimpleNamespace(first_name='New',last_name='User',pharmacy_name='Test Pharmacy',email='new@example.com',role='nurse')
+        self.user = SimpleNamespace(first_name='New',last_name='User',pharmacy_name='Test Pharmacy',email='new@example.com',phone='+919876543210',role='nurse')
         self.settings = SimpleNamespace(smtp_host='smtp.gmail.com',smtp_port=587,smtp_from_email='sender@example.com',smtp_cc_email='copy@example.com',smtp_username='sender@example.com',smtp_password='private-secret',smtp_starttls=True,user_login_url='https://example.com/login')
 
     def test_addressing_tls_and_no_password(self):

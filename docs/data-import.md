@@ -1,15 +1,24 @@
 # Migrating a new pharmacy
 
+For a fresh shop with no existing data, imports are optional. Add a supplier, then
+create a PO and use **Add new item** to order medicines by name. Complete or link
+each medicine during delivery review; enrich salts/generic names afterward in
+**Medicines → Edit details**. See [purchase order creation](purchase-orders.md).
+
+The supplied [Reference Library](reference-library.md) provides medicine and
+supplier directories for every shop. Choose suppliers to add to your shop and
+medicine references to use in a PO. These directories are separate from inventory.
+
 Sign in using a **superadmin** account and open **Settings → Import Existing Data**.
 Developer/operator accounts use the existing superadmin role; this application has no separate developer login role. Both the UI and API restrict this feature to superadmins.
 
 1. Export records from the previous software as **CSV UTF-8**. Excel exports must be saved as CSV UTF-8 before uploading.
-2. Choose the data type and download its CSV template. Copy the exported values into the corresponding template columns. Imports do not accept another application's database IDs.
-3. Import **suppliers first**, then **medicines and current opening stock**, then **customers/patients**, then **historical sales** and **opening customer balances**. Each file may contain up to 5,000 CSV data rows and 2 MB of UTF-8 data. Split larger exports into files with the same headers, keeping all lines of an invoice together.
+2. Choose the data type and download **Blank CSV Template** or **Sample CSV**. Replace example rows with your actual exported records, keeping the column names. Imports do not accept another application's database IDs.
+3. Import **suppliers first**, then **existing/opening stock** (or medicines with opening stock), **opening cash in hand**, **customers/patients**, then **historical sales** and **opening customer balances**. Each file may contain up to 5,000 CSV data rows and 2 MB of UTF-8 data. Opening cash uses exactly one row. Split larger exports into files with the same headers, keeping all lines of an invoice together.
 4. Select a file and click **Validate and Preview**. Correct any reported errors in the CSV and preview it again. The preview shows up to ten valid records; validation checks the entire file.
 5. Review the preview and click **Import … Records**. The whole file is saved in one database transaction. A failed validation or database write saves no records from that request.
 
-The feature adds master records, historical invoices and customer receivables to the current pharmacy database. Historical invoices may include the original prescriber and company details. It uses the application's existing sales and credit workflows. Standalone prescription histories, purchasing documents, supplier payables, returns, employee credentials and application settings have separate data models and are outside these five templates.
+The feature adds master records, opening stock/cash, historical invoices and customer receivables to the current pharmacy database. Historical invoices may include the original prescriber and company details. It uses the application's existing sales and credit workflows. Standalone prescription histories, purchasing documents, supplier payables, returns, employee credentials and application settings are outside these seven templates.
 
 ## Columns
 
@@ -18,6 +27,8 @@ All templates use comma separators and a header row. Optional columns can be omi
 | Type | Required columns | Optional columns |
 | --- | --- | --- |
 | Suppliers | `name` | `contact_person`, `phone`, `email`, `address` |
+| Existing / opening stock | `sku`, `stock_quantity` | `name`, `generic_name`, `batch_number`, `expiry_date`, `purchase_price`, `selling_price`, `unit`, `supplier_name`, `reorder_level` |
+| Opening cash in hand | `reference`, `as_of`, `amount`, `currency` | `notes` |
 | Medicines | `name`, `sku`, `batch_number`, `expiry_date`, `purchase_price`, `selling_price` | `generic_name`, `stock_quantity`, `reorder_level`, `unit`, `supplier_name` |
 | Customers | `full_name` | `phone`, `email`, `date_of_birth` |
 | Historical sales | `invoice_ref`, `line_ref`, `sold_at`, `balance_as_of`, `sku`, `quantity`, `unit_price`, `invoice_total`, `outstanding_amount` | `customer_name`, `customer_phone`, `discount_percent`, `line_total`, `tax_amount`, `initial_paid_amount`, `payment_method`, `payment_reference`, `status`, `prescribed_by`, `company_name`, `company_address`, `company_gstin`, `notes` |
@@ -25,9 +36,37 @@ All templates use comma separators and a header row. Optional columns can be omi
 
 Medicine quantities are whole, nonnegative numbers. Opening stock defaults to zero, reorder level to ten, and unit to `number`. Each SKU must be unique across the catalog; give separate batches separate SKUs. `supplier_name` must match exactly one active supplier, ignoring letter case and surrounding whitespace. Opening quantities produce stock ledger entries labeled `Migration opening stock`.
 
+## Existing / opening stock
+
+Use this type for a bulk physical-stock count when starting the shop. Existing batch
+SKUs require only `sku` and `stock_quantity`. The batch must have zero stock and no
+stock movements or previous opening-stock entry. Optional details, when supplied,
+must match the existing catalog entry. This prevents replacing or double counting
+stock already received or sold.
+
+For a new SKU, also supply `name`, `batch_number`, `expiry_date`, `purchase_price`
+and `selling_price`. Each new batch is created together with its opening quantity
+and stock movement. A new unit defaults to `number`; set the actual counted unit.
+The same SKU can occur only once per file. Zero opening quantities are also marked
+as imported once. Exact file retries return their original receipt; altered files
+cannot reset an imported batch. Use receiving/stock adjustment after setup.
+
+## Opening cash in hand
+
+Use exactly one row containing the shop's total physical cash at the migration
+cutover. `amount` is nonnegative, including zero; `currency` is a three-letter
+uppercase code such as `INR`. `as_of` requires a timestamp with a timezone and cannot
+be in the future. `reference` identifies the opening count, for example `OPEN-2026`.
+
+The saved amount, currency, date and reference appear under **Opening cash in hand**
+in the import screen after saving and on later visits. It is an opening baseline;
+it does not create a sale, payment, customer balance or stock movement. Daily cash
+collections continue to report money received that day. Opening cash can be
+recorded only once; an exact retry is safe and changed/repeated imports are rejected.
+
 Customer mobiles use the same normalization as checkout: ten-digit Indian numbers default to `+91`; international numbers should include the country code. Customers sharing a mobile number can have different names. Duplicate detection compares normalized name, phone, email and date of birth together. Review potential duplicates with different details before importing.
 
-Existing supplier names and medicine SKUs (including archived records) and duplicate records within the file are rejected, ignoring case and surrounding whitespace. Imports never overwrite existing records or top up existing stock. Use the stock adjustment/receipt workflow for existing medicines.
+The Suppliers and Medicines templates reject existing names/SKUs (including archived records) and file duplicates, ignoring case and surrounding whitespace. They never overwrite records or top up stock. The separate Existing / opening stock template can initialize an unused zero-stock batch under the rules above. Use stock adjustment/receiving for batches with stock history.
 
 ## Historical sales
 
@@ -66,7 +105,9 @@ Each completed file stores an audit receipt containing the operator ID/email, fi
 Authenticated superadmin endpoints:
 
 - `GET /api/v1/data-import/templates/{kind}` downloads a header-only template.
+- Add `?sample=true` to download the same columns with one replaceable example row.
+- `GET /api/v1/data-import/opening-cash` reads the saved cash baseline, or null.
 - `POST /api/v1/data-import/preview` validates without saving records.
 - `POST /api/v1/data-import` revalidates and commits the file atomically.
 
-POST bodies contain `kind` (`suppliers`, `medicines`, `customers`, `sales` or `opening_balances`), `filename` and `content` (the CSV text). Validation responses include CSV `row_count`, logical `record_count`, total error count and the first 100 row errors. Successful commits return an import reference, imported count and `already_imported` flag. The new audit and invoice identity tables are created by the existing application startup schema initialization.
+POST bodies contain `kind` (`suppliers`, `opening_stock`, `opening_cash`, `medicines`, `customers`, `sales` or `opening_balances`), `filename` and `content` (the CSV text). Validation responses include CSV `row_count`, logical `record_count`, total error count and the first 100 row errors. Successful commits return an import reference, imported count and `already_imported` flag. Startup creates the audit, opening-stock and opening-cash tables. Audit receipts retain the operator ID and email when available.

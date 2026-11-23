@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 KEY = 'a' * 64
 CONTROL_KEY = 'b' * 64
 PASSWORD = 'DesktopPassword123!'
-ACCOUNT = dict(first_name='Local', last_name='Owner', email='owner@example.com', pharmacy_name='Local Pharmacy',
+ACCOUNT = dict(first_name='Local', last_name='Owner', email='owner@example.com', phone='+919123456780', pharmacy_name='Local Pharmacy',
                license_number='LOCAL-1', password=PASSWORD, confirm_password=PASSWORD)
 
 
@@ -157,3 +157,71 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(result.status_code, 201, result.text)
         result = self.client.post('/api/v1/auth/login', json=dict(email=ACCOUNT['email'], password=secret))
         self.assertEqual(result.status_code, 200, result.text)
+
+    def test_mobile_only_setup_with_five_character_password_and_reference_library(self):
+        account = {**ACCOUNT, 'email': '', 'phone': '91234 56780', 'password': '12345', 'confirm_password': '12345'}
+        result = self.client.post('/desktop/setup', json=account)
+        self.assertEqual(result.status_code, 201, result.text)
+        result = self.client.post('/api/v1/auth/login', json=dict(mobile='+919123456780', password='12345'))
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertIsNone(result.json()['profile']['email'])
+        self.assertEqual(result.json()['profile']['phone'], '+919123456780')
+        self.client.headers['Authorization'] = 'Bearer ' + result.json()['access_token']
+        directory = self.client.get('/api/v1/reference-library/medicines')
+        self.assertEqual(directory.status_code, 200, directory.text)
+        self.assertEqual(directory.json()['supplied_count'], 6736)
+        self.assertEqual(self.client.get('/api/v1/medicines').json(), [])
+        for kind in ('suppliers', 'opening_stock', 'opening_cash'):
+            sample = self.client.get(f'/api/v1/data-import/templates/{kind}?sample=true')
+            self.assertEqual(sample.status_code, 200, sample.text)
+            payload = dict(kind=kind, filename='desktop-opening.csv', content=sample.text)
+            preview = self.client.post('/api/v1/data-import/preview', json=payload)
+            self.assertTrue(preview.json()['valid'], preview.text)
+            committed = self.client.post('/api/v1/data-import', json=payload)
+            self.assertEqual(committed.status_code, 200, committed.text)
+            self.assertTrue(self.client.post('/api/v1/data-import', json=payload).json()['already_imported'])
+        self.assertEqual(self.client.get('/api/v1/data-import/opening-cash').json()['amount'], '1000.00')
+        self.assertEqual(self.client.get('/api/v1/medicines').json()[0]['stock_quantity'], 25)
+
+    def test_setup_password_has_no_upper_length_limit_and_rejects_short_password(self):
+        result = self.client.post('/desktop/setup', json={**ACCOUNT, 'password': 'four', 'confirm_password': 'four'})
+        self.assertEqual(result.status_code, 422, result.text)
+        secret = 'x' * 2048
+        result = self.client.post('/desktop/setup', json={**ACCOUNT, 'password': secret, 'confirm_password': secret})
+        self.assertEqual(result.status_code, 201, result.text)
+        result = self.client.post('/api/v1/auth/login', json=dict(mobile=ACCOUNT['phone'], password=secret))
+        self.assertEqual(result.status_code, 200, result.text)
+
+    def test_offline_owner_recovery_requires_native_key_and_preserves_records(self):
+        self.configure()
+        self.client.post('/api/v1/suppliers', json=dict(name='Keep supplier'))
+        recovery_url = '/desktop/control/owner-password-reset'
+        self.assertEqual(self.client.post(recovery_url).status_code, 403)
+        old_session = self.client.headers['Authorization']
+        recovery = self.control('owner-password-reset')
+        self.assertEqual(recovery.status_code, 200, recovery.text)
+        from urllib.parse import parse_qs, urlsplit
+        token = parse_qs(urlsplit(recovery.json()['path']).query)['token'][0]
+        payload = dict(token=token, new_password='new55', confirm_password='new55')
+        response = self.client.post('/api/v1/auth/reset-password', json=payload)
+        self.assertEqual(response.status_code, 204, response.text)
+        self.assertEqual(self.client.get('/api/v1/auth/me', headers={'Authorization': old_session}).status_code, 401)
+        self.assertEqual(self.client.post('/api/v1/auth/reset-password', json=payload).status_code, 400)
+        response = self.client.post('/api/v1/auth/login', json=dict(email=ACCOUNT['email'], password='new55'))
+        self.assertEqual(response.status_code, 200, response.text)
+        self.client.headers['Authorization'] = 'Bearer ' + response.json()['access_token']
+        self.assertEqual(self.client.get('/api/v1/suppliers').json()[0]['name'], 'Keep supplier')
+        self.assertEqual(self.client.post('/api/v1/auth/login', json=dict(email=ACCOUNT['email'], password=PASSWORD)).status_code, 401)
+
+    def test_offline_recovery_works_without_email_and_replaces_earlier_reset(self):
+        self.assertEqual(self.control('owner-password-reset').status_code, 409)
+        account = {**ACCOUNT, 'email': None, 'password': '12345', 'confirm_password': '12345'}
+        self.assertEqual(self.client.post('/desktop/setup', json=account).status_code, 201)
+        from urllib.parse import parse_qs, urlsplit
+        first = self.control('owner-password-reset').json()['path']
+        second = self.control('owner-password-reset').json()['path']
+        def payload(path):
+            return dict(token=parse_qs(urlsplit(path).query)['token'][0], new_password='other55', confirm_password='other55')
+        self.assertEqual(self.client.post('/api/v1/auth/reset-password', json=payload(first)).status_code, 400)
+        self.assertEqual(self.client.post('/api/v1/auth/reset-password', json=payload(second)).status_code, 204)
+        self.assertEqual(self.client.post('/api/v1/auth/login', json=dict(mobile=ACCOUNT['phone'], password='other55')).status_code, 200)

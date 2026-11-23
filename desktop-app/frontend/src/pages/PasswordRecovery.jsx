@@ -47,7 +47,7 @@ export default function PasswordRecovery({ reset = false }) {
       } else if (status === 429) {
         setError('Too many requests. Please wait a minute and try again.');
       } else if (status === 422) {
-        setError(reset ? 'Use matching passwords of 12–128 characters and a valid reset link.' : 'Enter a valid email address.');
+        setError(reset ? 'Use matching passwords of at least 5 characters and a valid reset link.' : 'Enter a valid email address.');
       } else {
         setError('Unable to reach the service. Please try again.');
       }
@@ -65,15 +65,15 @@ export default function PasswordRecovery({ reset = false }) {
           <p>{reset ? 'Your password has been reset. Sign in with your new password.' : 'If an account matches that email, a password reset link will be sent. Check your inbox and spam folder. The link expires after 15 minutes.'}</p>
           {!reset && <button className="secondary-button" type="button" onClick={() => setDone(false)}>Request another link</button>}
         </div> : <>
-          <p className="login-subtitle">{reset ? 'Choose a new password of 12–128 characters.' : 'Enter your account email to request a reset link.'}</p>
+          <p className="login-subtitle">{reset ? 'Choose a new password of at least 5 characters.' : 'If you added an email, enter it for a reset link. Without email, ask your superadmin to reset your password.'}</p>
           {error && <p className="login-error" role="alert">{error}</p>}
           {reset && (!validToken || invalid) ? <>
             {!validToken && <p role="alert">This reset link is missing or invalid.</p>}
             <Link to="/forgot-password">Request a new reset link</Link>
           </> : <form className="login-form" onSubmit={submit}>
             {reset ? <>
-              <div className="login-field"><label htmlFor="reset-password">New password</label><div className="login-input-wrap"><input id="reset-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required disabled={busy} value={password} onChange={(event) => setPassword(event.target.value)} /></div></div>
-              <div className="login-field"><label htmlFor="reset-confirmation">Confirm new password</label><div className="login-input-wrap"><input id="reset-confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={128} required disabled={busy} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></div></div>
+              <div className="login-field"><label htmlFor="reset-password">New password</label><div className="login-input-wrap"><input id="reset-password" type="password" autoComplete="new-password" minLength={5} required disabled={busy} value={password} onChange={(event) => setPassword(event.target.value)} /></div></div>
+              <div className="login-field"><label htmlFor="reset-confirmation">Confirm new password</label><div className="login-input-wrap"><input id="reset-confirmation" type="password" autoComplete="new-password" minLength={5} required disabled={busy} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></div></div>
             </> : <div className="login-field"><label htmlFor="recovery-email">Email</label><div className="login-input-wrap"><input id="recovery-email" type="email" autoComplete="email" maxLength={150} required disabled={busy} value={email} onChange={(event) => setEmail(event.target.value)} /></div></div>}
             <button className="login-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : reset ? 'Reset Password' : 'Send Reset Link'}</button>
           </form>}

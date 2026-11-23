@@ -11,7 +11,47 @@ Use the installer for your operating system and processor from `release/`:
 - macOS: open the `.dmg` and drag **PHARMA ERP** to Applications. Apple Silicon and Intel require their corresponding builds.
 - Windows x64: run the `windows-x64-setup.exe` installer. A desktop shortcut and Start menu entry are created.
 
-On first launch, create the local superadmin account. Then use the same login screen and application screens as the web app. There is no default password. Users you create in **User Management** belong to this installation. Web accounts and cloud records do not automatically appear on this computer; use the existing migration CSV templates to bring over records.
+On first launch, create the local superadmin with a mobile number and password.
+Email is optional. Passwords require at least five characters with no application
+maximum. Existing installations retain email sign-in; a unique mobile can also be
+used. There is no default password. Users created in **User Management** belong to
+this installation. Web accounts and cloud transactions do not automatically appear
+on this computer; use migration CSV templates to bring over shop records.
+
+## Version 0.2.0
+
+This desktop release includes the current web workflows:
+
+- **Reference Library**, bundled for offline use: 6,736 medicine references and
+  565 supplier references, separate from the shop's actual inventory.
+- Purchase orders accept new items by name before a catalog exists. Complete
+  batch, expiry, units and prices during receiving, and edit salts/generic names
+  later in **Medicines → Edit details**.
+- **Settings → Import Existing Data** provides blank and sample CSV downloads for
+  bulk suppliers, opening stock, opening cash in hand, medicines, customers,
+  historical sales and customer opening balances. Superadmin access is required.
+- Mobile sign-in and optional email apply to first-run setup, user creation and
+  profile settings. Five-character minimum passwords apply to setup, sign-in,
+  changes and resets. Accounts without email can have passwords reset by their
+  superadmin.
+
+Installing the update preserves the local data folder. Startup backs up an existing
+database before applying schema upgrades. Shared catalog data is packaged in the
+frozen backend; browsing it does not create stock or automatically add suppliers.
+
+## Local owner password recovery (0.2.1)
+
+If you forget the installation owner's password, choose **File → Reset Local Owner
+Password…** in the desktop application's menu. Confirm **Choose New Password**,
+enter a new password twice (at least five characters), then sign in with it. This
+works offline, including for accounts without email or configured SMTP. On Windows,
+press **Alt** to show the File menu.
+
+This native action targets the first local superadmin only. It issues a single-use
+reset valid for 15 minutes; completing it revokes existing sessions and preserves
+shop records. Network requests and renderer code cannot issue this reset without
+the separate native control key. Other employee accounts continue to use
+**User Management → Reset Password** through the superadmin.
 
 The installed app includes its backend and Python runtime. End users do **not** need Node, Python, PostgreSQL, a browser, or a separate server installation. Core operations run without internet. Email delivery, password recovery by email and WhatsApp require internet and configured provider credentials, just as they do on the web.
 

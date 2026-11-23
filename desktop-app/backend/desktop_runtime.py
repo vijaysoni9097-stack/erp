@@ -20,7 +20,7 @@ import certifi
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from sqlalchemy import update
 
 from storage import make_backup, snapshot, startup_backup, validate_backup
@@ -57,15 +57,26 @@ class InitialAccount(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=100)
-    email: str = Field(min_length=3, max_length=150)
+    phone: str = Field(min_length=1, max_length=30)
+    email: str | None = Field(default=None, max_length=150)
     pharmacy_name: str = Field(min_length=1, max_length=150)
     license_number: str = Field(min_length=1, max_length=100)
-    password: Annotated[str, StringConstraints(min_length=12, max_length=128, strip_whitespace=False)]
-    confirm_password: Annotated[str, StringConstraints(min_length=12, max_length=128, strip_whitespace=False)]
+    password: Annotated[str, StringConstraints(min_length=5, strip_whitespace=False)]
+    confirm_password: Annotated[str, StringConstraints(min_length=5, strip_whitespace=False)]
+
+    @field_validator('phone')
+    @classmethod
+    def mobile(cls, value):
+        from app.services.customer_mobile import normalize_mobile
+        mobile = normalize_mobile(value)
+        if not mobile:
+            raise ValueError('A mobile number is required')
+        return mobile
 
     @model_validator(mode='after')
     def credentials(self):
-        if self.email.count('@') != 1 or not all(self.email.split('@')) or any(c.isspace() for c in self.email):
+        self.email = (self.email or '').strip().lower() or None
+        if self.email and (self.email.count('@') != 1 or not all(self.email.split('@')) or any(c.isspace() for c in self.email)):
             raise ValueError('Enter a valid email address')
         if self.password != self.confirm_password:
             raise ValueError('Passwords do not match')
@@ -162,8 +173,8 @@ def create_desktop_app(data_dir, ui_dir, key, control_key, port, ready=None):
     def setup(payload: InitialAccount):
         with SessionLocal() as db:
             values = payload.model_dump(exclude={'password', 'confirm_password'})
-            values.update(email=payload.email.lower(), role=EmployeeRole.superadmin, password_hash=hash_secret(payload.password),
-                          phone=None, qualification=None, years_experience=None, shift_timing=None,
+            values.update(email=payload.email, login_mobile=payload.phone, role=EmployeeRole.superadmin, password_hash=hash_secret(payload.password),
+                          qualification=None, years_experience=None, shift_timing=None,
                           address_line_1=None, address_line_2=None, country='India', state=None, city=None, postal_code=None)
             result = db.execute(update(PharmacistProfile).where(PharmacistProfile.id == 1,
                 PharmacistProfile.password_hash.is_(None)).values(**values))
@@ -176,6 +187,28 @@ def create_desktop_app(data_dir, ui_dir, key, control_key, port, ready=None):
     @app.post('/desktop/control/backup')
     def backup():
         return dict(path=str(make_backup(data_dir)))
+
+    @app.post('/desktop/control/owner-password-reset')
+    def owner_password_reset():
+        """Issue a single-use local reset through the native desktop key only."""
+        from datetime import datetime, timedelta, timezone
+        from hashlib import sha256
+        from secrets import token_urlsafe
+        from sqlalchemy import delete
+        from app.models import PasswordResetToken
+        with SessionLocal() as db:
+            owner = db.get(PharmacistProfile, 1)
+            if owner is None or not owner.password_hash:
+                raise HTTPException(409, 'Complete first-run account setup before resetting a password.')
+            if owner.role != EmployeeRole.superadmin:
+                raise HTTPException(403, 'Local recovery is available for the installation owner account only.')
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            token = token_urlsafe(32)
+            db.execute(delete(PasswordResetToken).where(PasswordResetToken.profile_id == owner.id))
+            db.add(PasswordResetToken(profile_id=owner.id, token_hash=sha256(token.encode()).hexdigest(),
+                password_hash_at_issue=owner.password_hash, created_at=now, expires_at=now + timedelta(minutes=15)))
+            db.commit()
+        return dict(path='/reset-password?' + urlencode({'token': token}))
 
     @app.post('/desktop/control/prepare-restore')
     async def prepare_restore(request: Request):

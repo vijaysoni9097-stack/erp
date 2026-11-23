@@ -1,5 +1,6 @@
 """Atomic purchase receipts with immutable ordered quantities and retry protection."""
 from hashlib import sha256
+from uuid import uuid4
 from fastapi import Depends, HTTPException
 from sqlalchemy import select, func, update
 from sqlalchemy.exc import IntegrityError
@@ -29,7 +30,7 @@ def pending_receipt(actor=Depends(get_current_profile), db: Session = Depends(ge
     orders = db.scalars(select(PurchaseOrder).options(selectinload(PurchaseOrder.items))
                         .where(PurchaseOrder.status.in_(PENDING)).order_by(PurchaseOrder.id)).all()
     totals = received_totals(db)
-    medicine_ids = {item.medicine_id for order in orders for item in order.items}
+    medicine_ids = {item.medicine_id for order in orders for item in order.items if item.medicine_id is not None}
     medicines = {m.id: m for m in db.scalars(select(Medicine).where(Medicine.id.in_(medicine_ids)))} if medicine_ids else {}
     result = []
     for order in orders:
@@ -37,7 +38,12 @@ def pending_receipt(actor=Depends(get_current_profile), db: Session = Depends(ge
         for item in data['items']:
             medicine = medicines.get(item['medicine_id'])
             item['expiry_date'] = medicine.expiry_date.isoformat() if medicine else None
-            item['unit'] = medicine.unit if medicine else 'number'
+            item['unit'] = medicine.unit if medicine else item['unit']
+            item['generic_name'] = medicine.generic_name if medicine else None
+            if medicine:
+                item['batch_number'] = medicine.batch_number
+                item['sku'] = medicine.sku
+            item['purchase_price'] = str(medicine.purchase_price) if medicine else None
             item['selling_price'] = str(medicine.selling_price) if medicine else None
             item['received_quantity'] = totals.get(item['id'], 0)
             item['remaining_quantity'] = max(0, item['quantity'] - item['received_quantity'])
@@ -50,7 +56,9 @@ def receive(order_id: int, payload: ReceiptCreate, actor=Depends(get_current_pro
         raise HTTPException(403, 'Admin delivery review required')
     from app.config import get_settings
     lock_inventory(db)
-    fingerprint = sha256(payload.model_dump_json().encode()).hexdigest()
+    exclusions = {i: {'medicine_id', 'medicine_name', 'generic_name'} - item.model_fields_set
+                  for i, item in enumerate(payload.items)}
+    fingerprint = sha256(payload.model_dump_json(exclude={'items': exclusions}).encode()).hexdigest()
 
     def replay(prior):
         if prior.order_id != order_id or prior.created_by != actor.id or prior.request_hash != fingerprint:
@@ -82,10 +90,20 @@ def receive(order_id: int, payload: ReceiptCreate, actor=Depends(get_current_pro
             line = catalog[item.order_item_id]
             if item.quantity > line.quantity - received_totals(db).get(line.id, 0):
                 raise HTTPException(422, 'Received quantity exceeds the approved remaining quantity')
-            original = db.get(Medicine, line.medicine_id)
-            if original is None:
+            if line.medicine_id is not None and item.medicine_id not in (None, line.medicine_id):
+                raise HTTPException(422, 'An existing PO medicine cannot be replaced during receiving')
+            original_id = line.medicine_id or item.medicine_id
+            if original_id in deleted_ids:
                 raise HTTPException(409, 'Medicine is unavailable')
-            if original.batch_number == item.batch_number and original.expiry_date == item.expiry_date:
+            original = db.get(Medicine, original_id) if original_id else None
+            if original_id and original is None:
+                raise HTTPException(409, 'Medicine is unavailable')
+            if original is None:
+                target = Medicine(name=item.medicine_name or line.medicine_name,
+                    generic_name=item.generic_name or None, sku=f'MED-{uuid4().hex}',
+                    batch_number=item.batch_number, expiry_date=item.expiry_date, stock_quantity=0)
+                db.add(target)
+            elif original.batch_number == item.batch_number and original.expiry_date == item.expiry_date:
                 target = original
                 if target.stock_quantity > 0 and target.unit != item.unit:
                     raise HTTPException(422, 'Unit differs from existing stock. Receive a separate batch or use the existing unit.')
@@ -94,7 +112,6 @@ def receive(order_id: int, payload: ReceiptCreate, actor=Depends(get_current_pro
                 target.batch_number = item.batch_number
                 target.expiry_date = item.expiry_date
             else:
-                from uuid import uuid4
                 target = Medicine(name=original.name, generic_name=original.generic_name,
                     sku=f"{original.sku[:25]}-{uuid4().hex[:20]}", batch_number=item.batch_number,
                     expiry_date=item.expiry_date, stock_quantity=0, reorder_level=original.reorder_level)
@@ -105,12 +122,14 @@ def receive(order_id: int, payload: ReceiptCreate, actor=Depends(get_current_pro
             target.supplier_id = order.supplier_id
             db.flush()
             medicine_id = target.id
+            if line.medicine_id is None:
+                line.medicine_id = medicine_id
             changed = db.execute(update(Medicine).where(Medicine.id == medicine_id,
                                  Medicine.stock_quantity <= 2147483647 - item.quantity)
                                  .values(stock_quantity=Medicine.stock_quantity + item.quantity))
             if changed.rowcount != 1:
                 raise HTTPException(409, 'Medicine unavailable or stock exceeds supported limit')
-            receipt.items.append(PurchaseReceiptItem(order_item_id=item.order_item_id, quantity=item.quantity))
+            receipt.items.append(PurchaseReceiptItem(order_item_id=item.order_item_id, medicine_id=medicine_id, quantity=item.quantity))
             db.add(StockMovement(medicine_id=medicine_id, movement_type=StockMovementType.received,
                                  quantity_change=item.quantity, note=f'PO #{order_id}; receipt {payload.request_id}; reviewed by admin #{actor.id}; batch {item.batch_number}; expiry {item.expiry_date}; unit {item.unit}; purchase {item.purchase_price}; selling {item.selling_price}'))
         db.add(receipt)

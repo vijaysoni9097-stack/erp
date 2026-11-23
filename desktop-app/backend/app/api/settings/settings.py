@@ -83,13 +83,22 @@ class SettingsAPI(BaseAPI):
     @staticmethod
     def put_profile(payload: EmployeeProfileUpdate, db: Session = Depends(get_db),
                     profile: PharmacistProfile = Depends(get_current_profile)):
+        from app.services.employee_identity import unique_mobile, optional_mobile
+        data = payload.model_dump(exclude_unset=True)
+        phone = data.get('phone', optional_mobile(profile.phone))
+        mobile = unique_mobile(db, phone, profile.id)
+        if not mobile and not data.get('email', profile.email):
+            raise HTTPException(422, 'Keep a mobile number or an existing account email to sign in')
         duplicate = db.scalar(select(PharmacistProfile.id).where(
             func.lower(PharmacistProfile.email) == payload.email,
             PharmacistProfile.id != profile.id,
-        ))
+        )) if payload.email else None
         if duplicate is not None:
             raise HTTPException(status_code=409, detail="Email address is already in use")
-        for field_name, value in payload.model_dump(exclude_unset=True).items():
+        if 'phone' in data:
+            data['phone'] = mobile
+        profile.login_mobile = mobile
+        for field_name, value in data.items():
             setattr(profile, field_name, value)
         try:
             db.commit()

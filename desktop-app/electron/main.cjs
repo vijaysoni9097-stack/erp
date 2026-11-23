@@ -103,6 +103,8 @@ function installMenu() {
   const template = [
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { label: 'File', submenu: [
+      { label: 'Reset Local Owner Password…', click: guarded(resetLocalOwnerPassword) },
+      { type: 'separator' },
       { label: 'Back Up Database…', click: guarded(backupDatabase) },
       { label: 'Restore Database…', click: guarded(restoreDatabase) }, { type: 'separator' },
       { label: 'Open Data Folder', click: () => shell.openPath(dataDir) },
@@ -117,6 +119,16 @@ function installMenu() {
     { label: 'Help', submenu: [{ label: 'Desktop Guide', click: () => shell.openPath(app.isPackaged ? path.join(process.resourcesPath, 'desktop-guide.html') : path.join(project, 'build/desktop-guide.html')) }] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+async function resetLocalOwnerPassword() {
+  const choice = await dialog.showMessageBox(window, { type: 'question', title: 'Reset local owner password',
+    message: 'Reset the owner account password for this installation?',
+    detail: 'You will choose a new password in the next screen. This works offline on this computer and keeps pharmacy records intact. Other employee passwords can be reset by the superadmin in User Management.',
+    buttons: ['Cancel', 'Choose New Password'], defaultId: 0, cancelId: 0 });
+  if (choice.response !== 1) return;
+  const result = await backend.request('/desktop/control/owner-password-reset', { method: 'POST', control: true });
+  await window.loadURL(backend.origin + result.path);
 }
 
 async function backupDatabase() {

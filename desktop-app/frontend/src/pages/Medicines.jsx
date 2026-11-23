@@ -8,6 +8,12 @@ const PAGE_SIZE = 50;
 const dateLabel = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString() : '—';
 
 function Medicines() {
+  const [editing, setEditing] = useState(null);
+  const editDialog = useRef(null);
+  useEffect(() => {
+    if (editing && !editDialog.current.open) editDialog.current.showModal();
+    else if (!editing && editDialog.current.open) editDialog.current.close();
+  }, [editing]);
   const [adding, setAdding] = useState(false);
   const addDialog = useRef(null);
   const saveLock = useRef(false);
@@ -84,6 +90,21 @@ function Medicines() {
     } finally { saveLock.current = false; setSaving(false); }
   }
 
+  async function saveDetails(event) {
+    event.preventDefault();
+    if (saveLock.current) return;
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    saveLock.current = true; setSaving(true); setSaveError('');
+    try {
+      const { data } = await api.patch(`/medicines/${editing.id}/details`, { name: values.name, generic_name: values.generic_name || null });
+      setMedicines(current => current.map(m => m.id === data.id ? data : m).sort((a, b) => a.name.localeCompare(b.name)));
+      setEditing(null); setNotice(`${data.name} details updated.`);
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      setSaveError(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(e => e.msg).join(' ') : 'Could not save medicine details. Please retry.');
+    } finally { saveLock.current = false; setSaving(false); }
+  }
+
   const nameSuggestions = useMemo(() => {
     const uniqueValues = key => [...new Map(medicines.map(medicine => medicine[key]?.trim()).filter(Boolean).map(value => [value.toLowerCase(), value])).values()].sort((a, b) => a.localeCompare(b));
     return { name: uniqueValues('name'), generic_name: uniqueValues('generic_name') };
@@ -134,16 +155,30 @@ function Medicines() {
         {supplierError && <p role="status">Supplier names could not be loaded. Refresh to try again.</p>}
         {loading ? <p role="status">Loading medicines…</p> : error ? <p role="alert">{error} <button onClick={() => setReload(v => v + 1)}>Retry</button></p> : <>
           <div className="table-wrap medicine-inventory-scroll" role="region" aria-labelledby="medicine-inventory-title" tabIndex={0}><table className="medicines-table">
-            <thead><tr><th scope="col">Medicine / SKU / Batch</th><th scope="col">Generic Name</th><th scope="col">Stock / Unit</th><th scope="col">Reorder</th><th scope="col">Supplier</th><th scope="col">Expiry</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Medicine / SKU / Batch</th><th scope="col">Generic Name</th><th scope="col">Stock / Unit</th><th scope="col">Reorder</th><th scope="col">Supplier</th><th scope="col">Expiry</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
             <tbody>{visible.map(m => <tr key={m.id}>
               <td><div className="medicine-meta"><strong>{m.name}</strong><small>{m.sku} · {m.batch_number}</small></div></td>
               <td>{m.generic_name || '—'}</td><td>{m.stock_quantity} {m.unit || 'number'}</td><td>{m.reorder_level}</td><td>{supplierName(m)}</td><td>{dateLabel(m.expiry_date)}</td>
-              <td><span className={`status-pill ${m.stock_quantity === 0 ? 'critical' : m.stock_quantity <= m.reorder_level ? 'low-stock' : 'in-stock'}`}>{m.stock_quantity === 0 ? 'No Stock' : m.stock_quantity <= m.reorder_level ? 'Low Stock' : 'In Stock'}</span></td>
-            </tr>)}{visible.length === 0 && <tr><td colSpan={7}>{medicines.length ? 'No medicines match your search or filter.' : 'No medicines in the pharmacy database.'}</td></tr>}</tbody>
+              <td><span className={`status-pill ${m.stock_quantity === 0 ? 'critical' : m.stock_quantity <= m.reorder_level ? 'low-stock' : 'in-stock'}`}>{m.stock_quantity === 0 ? 'No Stock' : m.stock_quantity <= m.reorder_level ? 'Low Stock' : 'In Stock'}</span></td><td><button type="button" className="ghost-btn" aria-label={`Edit details for ${m.name}`} onClick={() => { setSaveError(''); setEditing(m); }}>Edit details</button></td>
+            </tr>)}{visible.length === 0 && <tr><td colSpan={8}>{medicines.length ? 'No medicines match your search or filter.' : 'No medicines in the pharmacy database.'}</td></tr>}</tbody>
           </table></div>
           <div className="panel-head"><span>Page {currentPage} of {pages}</span><div className="panel-head-actions"><button className="ghost-btn" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Previous</button><button className="ghost-btn" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>Next</button></div></div>
         </>}
       </section>
+      <dialog ref={editDialog} className="add-medicine-dialog" aria-labelledby="edit-medicine-title" onClose={() => setEditing(null)} onCancel={event => { if (saveLock.current) event.preventDefault(); }}>
+        {editing && <form onSubmit={saveDetails}>
+          <header className="add-medicine-dialog-header"><div><p>{editing.sku} · {editing.batch_number}</p><h2 id="edit-medicine-title">Edit Medicine Details</h2></div></header>
+          <div className="add-medicine-dialog-body">
+            {saveError && <p className="add-medicine-error" role="alert">{saveError}</p>}
+            <fieldset disabled={saving} className="add-medicine-fields">
+              <label>Medicine name<input autoFocus name="name" required minLength={2} maxLength={150} defaultValue={editing.name} /></label>
+              <label>Salts / generic name (optional)<input name="generic_name" maxLength={150} defaultValue={editing.generic_name || ''} /></label>
+            </fieldset>
+            <p className="add-medicine-note">Updates apply to this catalog batch. Saved PO and invoice names retain their original values.</p>
+          </div>
+          <footer className="add-medicine-dialog-footer"><button type="button" className="secondary-btn" disabled={saving} onClick={() => setEditing(null)}>Cancel</button><button type="submit" className="primary-btn" disabled={saving}>{saving ? 'Saving…' : 'Save Details'}</button></footer>
+        </form>}
+      </dialog>
       <dialog id="add-medicine-dialog" ref={addDialog} className="add-medicine-dialog" aria-labelledby="add-medicine-title" onClose={() => setAdding(false)} onCancel={event => { if (saveLock.current) event.preventDefault(); }}>
         {adding && <form onSubmit={addMedicine}>
           <header className="add-medicine-dialog-header"><div><p>Pharmacy Inventory</p><h2 id="add-medicine-title">Add Medicine</h2></div><button type="button" className="add-medicine-close" aria-label="Close Add Medicine" disabled={saving} onClick={() => setAdding(false)}><i className="fa-solid fa-xmark" aria-hidden="true" /></button></header>

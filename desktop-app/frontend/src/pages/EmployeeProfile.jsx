@@ -3,7 +3,7 @@ import { api } from '../services/api';
 
 const fields = [
   ['first_name', 'First Name', 100, true], ['last_name', 'Last Name', 100, true],
-  ['email', 'Email Address', 150, true], ['phone', 'Phone Number', 30],
+  ['email', 'Email Address (optional)', 150], ['phone', 'Mobile Number (username)', 30, true],
   ['license_number', 'Professional License Number', 100, true],
   ['qualification', 'Qualification / Specialization', 150],
   ['pharmacy_name', 'Pharmacy Name', 150, true], ['address_line_1', 'Address', 200],

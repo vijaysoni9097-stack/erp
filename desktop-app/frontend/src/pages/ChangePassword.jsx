@@ -18,8 +18,8 @@ export default function ChangePassword() {
     if (saving) return;
     setError('');
     if (!values.current_password) return setError('Enter your current password.');
-    if (values.new_password.length < 12 || values.new_password.length > 128) {
-      return setError('Your new password must contain 12–128 characters.');
+    if (values.new_password.length < 5) {
+      return setError('Your new password must contain at least 5 characters.');
     }
     if (values.new_password !== values.confirm_password) return setError('New password and confirmation must match.');
     setSaving(true);
@@ -31,7 +31,7 @@ export default function ChangePassword() {
     } catch (err) {
       const detail = err.response?.data?.detail;
       setError(typeof detail === 'string' ? detail : err.response?.status === 422
-        ? 'Check your current password and use matching new passwords of 12–128 characters.'
+        ? 'Check your current password and use matching new passwords of at least 5 characters.'
         : 'Unable to update your password. Please try again.');
     } finally {
       setSaving(false);
@@ -40,7 +40,7 @@ export default function ChangePassword() {
 
   return <form onSubmit={submit} noValidate>
     <h2>Change Password</h2>
-    <p className="inline-note">Use 12–128 characters. After updating, sign in again with your new password.</p>
+    <p className="inline-note">Use at least 5 characters. After updating, sign in again with your new password.</p>
     {error && <p className="login-error" role="alert">{error}</p>}
     <div className="settings-section settings-row">
       {[
@@ -49,7 +49,7 @@ export default function ChangePassword() {
         ['confirm_password', 'Confirm Password', 'new-password'],
       ].map(([key, label, autoComplete]) => <div className="field-group" key={key}>
         <label htmlFor={key}>{label}</label>
-        <input id={key} type="password" autoComplete={autoComplete} required maxLength={128}
+        <input id={key} type="password" autoComplete={autoComplete} required
           disabled={saving} value={values[key]}
           onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))} />
       </div>)}

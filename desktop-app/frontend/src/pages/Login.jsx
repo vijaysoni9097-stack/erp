@@ -6,7 +6,7 @@ import '../styles/Login.css';
 
 function Login({ onLogin }) {
   const location = useLocation();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -18,7 +18,7 @@ function Login({ onLogin }) {
     setSubmitting(true);
     setError('');
     try {
-      onLogin(await signIn(email, password));
+      onLogin(await signIn(username, password));
     } catch (error) {
       setError(authError(error));
     } finally {
@@ -55,22 +55,22 @@ function Login({ onLogin }) {
 
           <p className="login-eyebrow">WELCOME BACK</p>
           <h2>Sign in to your account</h2>
-          <p className="login-subtitle">Enter your pharmacist email and password to continue.</p>
+          <p className="login-subtitle">Enter your mobile number and password. Existing accounts can also use email.</p>
 
           {location.state?.passwordChanged && <p role="status">Password updated. Sign in with your new password.</p>}
 
           <form className="login-form" onSubmit={handleSubmit}>
             <div className="login-field">
-              <label htmlFor="login-email">Email</label>
+              <label htmlFor="login-username">Mobile number or email</label>
               <div className="login-input-wrap">
                 <i className="fa-regular fa-user" aria-hidden="true" />
                 <input
-                  id="login-email"
+                  id="login-username"
                   autoComplete="username"
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="Enter your email"
+                  type="text"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  placeholder="Enter your mobile number"
                   disabled={submitting}
                   required
                 />
@@ -85,8 +85,7 @@ function Login({ onLogin }) {
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
-                  minLength={12}
-                  maxLength={128}
+                  minLength={5}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"

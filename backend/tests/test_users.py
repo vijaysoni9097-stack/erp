@@ -21,7 +21,7 @@ class UserAdminTests(unittest.TestCase):
         return self.headers()
 
     def create(self, headers, **changes):
-        payload = dict(first_name='Test', last_name='User', email='other@example.com',
+        payload = dict(first_name='Test', last_name='User', email='other@example.com', phone='+919876543210',
                        license_number='TEST-2', pharmacy_name='Test Pharmacy', role='nurse',
                        password=PASSWORD)
         payload.update(changes)
@@ -67,7 +67,7 @@ class UserAdminTests(unittest.TestCase):
             db.add(PasswordResetToken(profile_id=user['id'], token_hash='x'*64, password_hash_at_issue='old', created_at=datetime.now(), expires_at=datetime.now()+timedelta(minutes=15)))
             db.commit()
         url = f"/api/v1/users/{user['id']}/reset-password"
-        self.assertEqual(self.client.post(url, headers=headers, json={'new_password': 'short', 'confirm_password': 'short'}).status_code, 422)
+        self.assertEqual(self.client.post(url, headers=headers, json={'new_password': 'four', 'confirm_password': 'four'}).status_code, 422)
         self.assertEqual(self.client.post(url, headers=headers, json={'new_password': PASSWORD, 'confirm_password': 'DifferentPassword123!'}).status_code, 422)
         new = 'ReplacementPassword123!'
         self.assertEqual(self.client.post(url, headers=headers, json={'new_password': new, 'confirm_password': new}).status_code, 204)

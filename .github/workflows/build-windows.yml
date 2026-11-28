@@ -1,0 +1,67 @@
+name: Build Windows desktop installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'build/windows-*'
+    paths:
+      - 'desktop-app/**'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64 installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop-app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          architecture: x64
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Read release version
+        id: version
+        run: node -e "require('fs').appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + require('./package.json').version + '\n')"
+      - name: Install desktop build dependencies
+        run: npm ci
+      - name: Set up bundled Python and frontend
+        run: ERP_DESKTOP_PYTHON="$(python -c 'import sys; print(sys.executable)')" npm run setup
+      - name: Build UI and run regression tests
+        run: npm run build:ui && npm test
+      - name: Build Windows installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist:win
+      - name: Verify bundled backend
+        run: npm run test:frozen
+      - name: Verify desktop recovery and workflows
+        run: npm run test:smoke
+      - name: Upload Windows installer and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: PHARMA-ERP-${{ steps.version.outputs.version }}-windows-x64
+          path: |
+            desktop-app/release/*.exe
+            desktop-app/release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-validation-${{ github.run_id }}
+          path: desktop-app/test-output/
+          if-no-files-found: ignore
+          retention-days: 14

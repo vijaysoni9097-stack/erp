@@ -284,3 +284,26 @@
 .recovery-page { grid-template-columns: 1fr; }
 .recovery-page .login-form-side { min-height: 100vh; }
 .recovery-page h1 { font-size: 2rem; margin-bottom: 16px; }
+
+.offline-recovery {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #e1e6eb;
+}
+.offline-recovery h3 { margin: 0 0 8px; font-size: 15px; }
+.offline-recovery p { margin: 0 0 12px; color: #596574; font-size: 13px; line-height: 1.5; }
+.offline-recovery-button {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.offline-recovery-button:disabled { opacity: .6; cursor: wait; }
+.offline-recovery [role="alert"] { margin-top: 12px; color: #c53f39; }

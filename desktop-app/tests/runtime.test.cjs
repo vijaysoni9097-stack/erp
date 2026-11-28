@@ -1,6 +1,22 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { deepLinkPath, isLocalUrl, readyMessage } = require('../electron/runtime.cjs');
+const { deepLinkPath, isLocalUrl, isMainWindowRequest, readyMessage } = require('../electron/runtime.cjs');
+
+test('native recovery accepts only the main frame of the app window at the local origin', () => {
+  const origin = 'http://127.0.0.1:43210';
+  const frame = { url: origin + '/login' };
+  const contents = { mainFrame: frame };
+  const window = { webContents: contents, isDestroyed: () => false };
+  const event = { sender: contents, senderFrame: frame };
+  assert.equal(isMainWindowRequest(event, window, origin), true);
+  assert.equal(isMainWindowRequest(event, null, origin), false);
+  assert.equal(isMainWindowRequest(event, { ...window, isDestroyed: () => true }, origin), false);
+  assert.equal(isMainWindowRequest({ ...event, sender: {} }, window, origin), false);
+  assert.equal(isMainWindowRequest({ ...event, senderFrame: { url: frame.url } }, window, origin), false);
+  assert.equal(isMainWindowRequest({ ...event, senderFrame: null }, window, origin), false);
+  frame.url = 'https://evil.test/login';
+  assert.equal(isMainWindowRequest(event, window, origin), false);
+});
 
 test('only validated desktop reset links become local routes', () => {
   const token = 'A'.repeat(43);

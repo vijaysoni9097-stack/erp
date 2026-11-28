@@ -18,7 +18,11 @@ used. There is no default password. Users created in **User Management** belong 
 this installation. Web accounts and cloud transactions do not automatically appear
 on this computer; use migration CSV templates to bring over shop records.
 
-## Version 0.2.0
+## Version 0.2.2
+
+The sign-in and Forgot password screens now include **Offline owner password
+reset**. It opens native confirmation and works without internet, email or SMTP.
+The File menu recovery option remains available.
 
 This desktop release includes the current web workflows:
 
@@ -41,16 +45,18 @@ frozen backend; browsing it does not create stock or automatically add suppliers
 
 ## Local owner password recovery (0.2.1)
 
-If you forget the installation owner's password, choose **File → Reset Local Owner
-Password…** in the desktop application's menu. Confirm **Choose New Password**,
+If you forget the installation owner's password, select **Offline owner password
+reset** on the sign-in or Forgot password screen. You can also choose **File → Reset
+Local Owner Password…** in the desktop application's menu. Confirm **Choose New Password**,
 enter a new password twice (at least five characters), then sign in with it. This
 works offline, including for accounts without email or configured SMTP. On Windows,
 press **Alt** to show the File menu.
 
 This native action targets the first local superadmin only. It issues a single-use
 reset valid for 15 minutes; completing it revokes existing sessions and preserves
-shop records. Network requests and renderer code cannot issue this reset without
-the separate native control key. Other employee accounts continue to use
+shop records. The screen button opens the same native confirmation as the File
+menu; only the native process holds the control key and requests the reset after
+confirmation. Other employee accounts continue to use
 **User Management → Reset Password** through the superadmin.
 
 The installed app includes its backend and Python runtime. End users do **not** need Node, Python, PostgreSQL, a browser, or a separate server installation. Core operations run without internet. Email delivery, password recovery by email and WhatsApp require internet and configured provider credentials, just as they do on the web.

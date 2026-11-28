@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, clearSession, AUTH_EXPIRED_EVENT } from '../services/api';
+import OfflinePasswordRecovery from '../components/OfflinePasswordRecovery';
 import '../styles/Login.css';
 
 export default function PasswordRecovery({ reset = false }) {
@@ -78,6 +79,7 @@ export default function PasswordRecovery({ reset = false }) {
             <button className="login-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : reset ? 'Reset Password' : 'Send Reset Link'}</button>
           </form>}
         </>}
+        {!reset && <OfflinePasswordRecovery />}
         <p className="login-default-hint"><Link to="/login">Back to sign in</Link></p>
       </div>
     </section>

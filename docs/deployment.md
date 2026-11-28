@@ -31,6 +31,8 @@ Do not remove or replace `DATABASE_URL`, `DATABASE_SCHEMA`, CORS, SMTP credentia
 
 For UI environment set `NODE_VERSION=22.16.0` and keep `VITE_API_BASE_URL` pointing at the existing API URL ending in `/api/v1`. Keep the static rewrite `/* → /index.html`.
 
+Password recovery also requires `PASSWORD_RESET_URL=https://pharmacy-erp-testing-ui.onrender.com/reset-password` on the API service, alongside its existing `SMTP_*` settings. The blueprint includes this reset URL. For manually managed services, add it in Render's API environment settings and restart/redeploy the API. A local `backend/.env` change does not update Render. Missing SMTP or reset URL settings cause `/api/v1/auth/forgot-password` to return `503`.
+
 Deploy API first; check `/health` and that `/openapi.json` contains `/api/v1/inventory/stock`, `/api/v1/inventory/stock/search` and `/api/v1/inventory/stock/summary`. Then deploy UI and verify a login, stock search/scroll, and existing invoice retrieval. Real stock, payment or receipt mutations should only be performed on approved test records.
 
 ## Automatic deployment after cutover

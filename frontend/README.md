@@ -337,7 +337,7 @@ For a deployed build, configure the web server to proxy `/api` to the backend on
 The sign-in page links to `/forgot-password`, which calls `POST /api/v1/auth/forgot-password`.
 Email links open `/reset-password?token=…`; the form submits the token, new password,
 and confirmation to `POST /api/v1/auth/reset-password`. Passwords must match and contain
-12–128 characters. After success, local credentials are cleared and the user signs in again.
+at least five characters. After success, local credentials are cleared and the user signs in again.
 The backend expires links after 15 minutes, accepts each once, and revokes existing sessions.
 
 In the backend `.env`, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`,

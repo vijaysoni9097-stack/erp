@@ -1,8 +1,8 @@
-const { app, BrowserWindow, dialog, Menu, nativeTheme, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { Backend, deepLinkPath, isLocalUrl } = require('./runtime.cjs');
+const { Backend, deepLinkPath, isLocalUrl, isMainWindowRequest } = require('./runtime.cjs');
 
 const project = path.resolve(__dirname, '..');
 const smoke = process.argv.includes('--smoke-test');
@@ -74,7 +74,8 @@ async function start() {
   window = new BrowserWindow({ width: 1440, height: 960, minWidth: 900, minHeight: 650,
     icon: path.join(project, 'resources/icon.png'),
     title: 'PHARMA ERP', show: false, backgroundColor: '#f6f7fa', autoHideMenuBar: true,
-    webPreferences: { session: secureSession(), nodeIntegration: false, contextIsolation: true, sandbox: true,
+    webPreferences: { session: secureSession(), preload: path.join(__dirname, 'preload.cjs'),
+      nodeIntegration: false, contextIsolation: true, sandbox: true,
       webSecurity: true, allowRunningInsecureContent: false, webviewTag: false, spellcheck: false, devTools: !app.isPackaged || smoke } });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => { if (!isLocalUrl(event.url, backend.origin)) event.preventDefault(); });
@@ -83,6 +84,10 @@ async function start() {
   });
   window.on('close', event => { if (maintenance && !quitting) event.preventDefault(); });
   window.on('closed', () => { window = null; if (!quitting) app.quit(); });
+  ipcMain.handle('pharma:reset-owner-password', async (event) => {
+    if (!isMainWindowRequest(event, window, backend.origin)) throw new Error('Native desktop action required');
+    await guarded(resetLocalOwnerPassword)();
+  });
   installMenu();
   await window.loadURL(backend.origin + (backend.setupRequired ? '/desktop/setup' : pendingLink || '/'));
   window.show();

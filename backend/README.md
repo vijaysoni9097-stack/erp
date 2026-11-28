@@ -107,6 +107,11 @@ The frontend integration is staged in `outputs/employee-profile-ui.patch` becaus
 
 Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
 `SMTP_FROM_EMAIL`, and `PASSWORD_RESET_URL` in `.env`, then restart the API.
+For a local frontend use `PASSWORD_RESET_URL=http://localhost:5173/reset-password`.
+For the hosted testing API, set it in the Render service environment to
+`https://pharmacy-erp-testing-ui.onrender.com/reset-password`; local `.env`
+settings do not configure the hosted API. The frontend calls the hosted API by
+default, including during local development.
 SMTP uses STARTTLS with certificate verification by default (port 587).
 `SMTP_STARTTLS=false` is intended only for a trusted local mail relay; implicit
 TLS on port 465 is not supported. Keep SMTP credentials out of source control.
@@ -122,7 +127,7 @@ TLS on port 465 is not supported. Keep SMTP credentials out of source control.
 3. Submit `POST /api/v1/auth/reset-password` with
    `{"token":"TOKEN_FROM_LINK","new_password":"ReplacementPassword123!","confirm_password":"ReplacementPassword123!"}`.
    Success returns `204`; invalid, expired, or previously used links return `400`.
-   Passwords must contain 12–128 characters and match the confirmation.
+   Passwords must contain at least five characters and match the confirmation.
 
 Links expire after 15 minutes, are single-use, and only their SHA-256 digests
 are stored. A new link replaces the previous link; requests for the same account

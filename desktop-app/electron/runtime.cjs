@@ -17,6 +17,12 @@ function isLocalUrl(value, origin) {
   try { return new URL(value).origin === origin; } catch { return false; }
 }
 
+function isMainWindowRequest(event, window, origin) {
+  return Boolean(window && !window.isDestroyed() && event.sender === window.webContents &&
+    event.senderFrame && event.senderFrame === window.webContents.mainFrame &&
+    isLocalUrl(event.senderFrame.url, origin));
+}
+
 function readyMessage(line) {
   try {
     const value = JSON.parse(line);
@@ -92,4 +98,4 @@ class Backend {
   }
 }
 
-module.exports = { Backend, deepLinkPath, isLocalUrl, readyMessage };
+module.exports = { Backend, deepLinkPath, isLocalUrl, isMainWindowRequest, readyMessage };

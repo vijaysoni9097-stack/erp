@@ -45,6 +45,7 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
   await until(window, `document.querySelector('.dashboard-update')?.textContent.includes('Updated ')`, 'dashboard data');
   await capture('03-dashboard');
   assert.equal(await window.webContents.executeJavaScript(`typeof window.require`), 'undefined');
+  assert.deepEqual(await window.webContents.executeJavaScript(`Object.keys(window.pharmaDesktop)`), ['resetOwnerPassword']);
   const image = await window.webContents.executeJavaScript(`fetch('/assets/login-showcase.jpg').then(response => response.status)`);
   assert.equal(image, 200);
   assert.equal((await fetch(backend.origin + '/desktop/status')).status, 403);
@@ -110,14 +111,27 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
   assert.equal((await backend.request('/api/v1/suppliers', { bearer: auth.access_token })).length, 1);
   await window.loadURL(backend.origin + '/login');
   await until(window, `document.querySelector('#login-username') !== null`, 'login after restart');
+  await until(window, `document.querySelector('.offline-recovery-button') !== null`, 'offline recovery on sign-in');
+  await capture('06-offline-recovery-login');
   const { Menu, dialog } = require('electron');
   const resetItem = Menu.getApplicationMenu().items.find(item => item.label === 'File').submenu.items
     .find(item => item.label === 'Reset Local Owner Password…');
   assert.ok(resetItem);
   const originalDialog = dialog.showMessageBox;
-  dialog.showMessageBox = async () => ({ response: 1 });
-  try { await resetItem.click(); } finally { dialog.showMessageBox = originalDialog; }
-  await until(window, `document.querySelector('#reset-password') !== null`, 'offline owner recovery form');
+  try {
+    dialog.showMessageBox = async () => ({ response: 0 });
+    await resetItem.click();
+    await window.webContents.executeJavaScript(`window.pharmaDesktop.resetOwnerPassword()`);
+    assert.equal(await window.webContents.executeJavaScript(`location.pathname`), '/login');
+    await window.loadURL(backend.origin + '/forgot-password');
+    await until(window, `document.querySelector('.offline-recovery-button') !== null`, 'offline recovery on Forgot password');
+    await capture('06-offline-recovery-forgot');
+    await window.webContents.executeJavaScript(`window.pharmaDesktop.resetOwnerPassword()`);
+    assert.equal(await window.webContents.executeJavaScript(`location.pathname`), '/forgot-password');
+    dialog.showMessageBox = async () => ({ response: 1 });
+    await window.webContents.executeJavaScript(`document.querySelector('.offline-recovery-button').click()`);
+    await until(window, `document.querySelector('#reset-password') !== null`, 'offline owner recovery form');
+  } finally { dialog.showMessageBox = originalDialog; }
   await capture('06-local-owner-password-reset');
   credentials.password = 'new55';
   await window.webContents.executeJavaScript(`(async () => {
@@ -135,7 +149,7 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
   await capture('05-persistent-dashboard');
   fs.writeFileSync(path.join(output, 'smoke-result.json'), JSON.stringify({ passed: true,
     checks: ['first-run UI', 'login UI', 'superadmin dashboard', 'renderer isolation', 'bundled login image',
-      'loopback API guard', 'billing and stock ledger', ...pages, 'supplier CSV preview and commit', 'sample CSV templates', 'opening stock import', 'opening cash import', 'name-only PO', 'offline reference library', 'database backup', 'offline owner password reset through native File menu', 'persistence after backend restart'],
+      'loopback API guard', 'billing and stock ledger', ...pages, 'supplier CSV preview and commit', 'sample CSV templates', 'opening stock import', 'opening cash import', 'name-only PO', 'offline reference library', 'database backup', 'offline recovery on sign-in and Forgot password', 'native recovery cancellation', 'offline owner password reset through screen button', 'persistence after backend restart'],
     platform: process.platform, architecture: process.arch, version: app.getVersion() }, null, 2) + '\n');
   process.stdout.write(`Desktop smoke test passed. Screenshots and report: ${output}\n`);
   app.quit();

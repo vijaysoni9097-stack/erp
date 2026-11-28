@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { authError, signIn } from '../services/api';
+import OfflinePasswordRecovery from '../components/OfflinePasswordRecovery';
 import '../styles/Login.css';
 
 
@@ -112,6 +113,7 @@ function Login({ onLogin }) {
               {submitting ? 'Signing in…' : 'Sign In'} <i className="fa-solid fa-arrow-right" />
             </button>
           </form>
+          <OfflinePasswordRecovery />
         </div>
       </section>
     </main>

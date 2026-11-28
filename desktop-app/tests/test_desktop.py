@@ -1,4 +1,5 @@
 """Real desktop process checks using temporary data and loopback HTTP only."""
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -109,7 +110,7 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(checkout.status_code, 201, checkout.text)
         backup = self.control('backup')
         self.assertEqual(backup.status_code, 200, backup.text)
-        with sqlite3.connect(backup.json()['path']) as db:
+        with closing(sqlite3.connect(backup.json()['path'])) as db:
             self.assertEqual(db.execute('SELECT stock_quantity FROM medicines').fetchone()[0], 18)
             self.assertEqual(db.execute('SELECT total_amount FROM sales').fetchone()[0], 20)
         self.stop()
@@ -130,7 +131,7 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(prepared.status_code, 200, prepared.text)
         staged, safety = prepared.json()['staged'], prepared.json()['safety']
         self.assertEqual(self.client.get('/api/v1/suppliers').status_code, 503)
-        with sqlite3.connect(safety) as db:
+        with closing(sqlite3.connect(safety)) as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM suppliers').fetchone()[0], 1)
         self.stop()
         for suffix in ['', '-wal', '-shm']:

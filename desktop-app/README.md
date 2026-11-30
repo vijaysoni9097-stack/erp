@@ -128,7 +128,18 @@ npm run dist:win
 
 Installers, archives and `SHA256SUMS.txt` are written to `release/`. The frozen backend is under `build/backend/pharma-erp-api/` and the bundled frontend under `build/ui/`. The same app source is packaged for both systems; build Intel macOS on an Intel runner and Apple Silicon on an arm64 runner.
 
-The ready-to-use workflow template is `ci/build-desktop.yml`. To enable it in the parent ERP repository, copy it to the repository's `.github/workflows/build-desktop.yml`. Alternatively put this desktop folder in its own repository and place the workflow in that repository's `.github/workflows/`. It detects either layout. The workflow builds Windows x64, macOS Intel and macOS Apple Silicon separately, runs the tests and Electron smoke test on their native OS, and uploads the installers. It is a template here so all newly created files stay under `desktop-app` as requested; it does not run until installed in the repository workflow directory.
+The Windows build uses `../.github/workflows/build-windows.yml`. It runs on a
+Windows x64 GitHub runner for `build/windows-*` branches and supports manual runs
+when installed on the default branch. After regression, bundled-backend and
+Electron smoke tests pass, the run uploads a `PHARMA-ERP-VERSION-windows-x64`
+artifact containing `PHARMA-ERP-VERSION-windows-x64-setup.exe` and checksums.
+Download the artifact from the run's **Artifacts** section and extract the ZIP
+to obtain the installer. End users do not need Node or Python.
+
+The optional all-platform workflow template is `ci/build-desktop.yml`. Copy it to
+the repository's `.github/workflows/build-desktop.yml` to enable native Windows,
+Intel macOS and Apple Silicon macOS builds. It also supports a standalone desktop
+repository. Each platform runs its tests and uploads its own installers.
 
 Unsigned builds work for local testing. Public distribution requires your own Apple Developer signing/notarization identity and Windows signing certificate. The repository contains no certificates, signing passwords or provider credentials. Standard electron-builder signing environment variables can be supplied by your release pipeline. See [Electron's security guidance](https://www.electronjs.org/docs/latest/tutorial/security) and [electron-builder](https://www.electron.build/) for release configuration.
 

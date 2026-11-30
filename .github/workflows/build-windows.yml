@@ -1,0 +1,56 @@
+name: Build Engineer Square desktop installers
+on:
+  workflow_dispatch:
+  push:
+    branches: [build/windows-es-licensing-20261130]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: win
+            artifact: Windows-x64
+          - os: macos-15
+            target: mac
+            artifact: Mac-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: desktop-app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: npm ci
+      - name: Prepare local backend and UI
+        run: ERP_DESKTOP_PYTHON="$(python -c 'import sys; print(sys.executable)')" npm run setup
+      - name: Validate desktop and licence checks
+        run: npm run build:ui && npm test
+      - name: Package application
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist:${{ matrix.target }}
+      - run: npm run test:frozen
+      - name: Smoke test local business workflows
+        run: npm run test:smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PharmaERP-${{ matrix.artifact }}-website-licensing
+          path: |
+            desktop-app/release/*.exe
+            desktop-app/release/*.dmg
+            desktop-app/release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

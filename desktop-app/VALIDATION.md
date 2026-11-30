@@ -1,42 +1,71 @@
-# Desktop validation — 11 November 2026
+# Desktop validation — 28 November 2026
 
-Validated locally on macOS Apple Silicon (`darwin`, `arm64`) with Node 22.23.4, Python 3.11.9, Electron 45.3.0 and PyInstaller 6.22.3.
+Release **0.2.2** was built and validated on macOS Apple Silicon (`darwin`,
+`arm64`) using Node 22.23.5, Python 3.11.9 and Electron 45.3.0.
 
 | Check | Result |
 | --- | --- |
-| Web source comparison | All copied screens and backend business logic match the parent application. The existing login photograph URL is replaced with its bundled local copy. |
-| Native runtime unit checks | 3 passed: local-origin isolation, validated password-reset links and backend readiness messages. |
-| Desktop integration checks | 6 passed: first account, access guard, hashed credentials/login, billing/stock persistence, WAL-consistent backups, restore staging/safety backup, invalid backup rejection, password handling and desktop reset email links. |
-| Copied backend regression suite | All 87 tests passed against isolated temporary databases. |
+| Web source comparison | Shared UI and backend source match the parent application, with the login photograph bundled locally. |
+| Native runtime unit checks | All 4 passed, including recovery IPC sender/frame validation. |
+| Desktop integration checks | All 10 passed against temporary local databases. |
+| Copied backend regression suite | All 109 tests passed. |
 | Frontend regression scripts | All 14 scripts passed. |
-| Frontend lint | Completed with no errors; four existing unused-variable warnings remain in unchanged Dashboard/Messages source. |
-| Frozen backend | Passed startup, superadmin setup, login, supplier persistence, backup and backend restart without the development Python executable. |
-| Actual Electron window | Passed setup, normal login, dashboard data loading, nine application routes, CSV upload/preview/commit, billing, backup and persistence after restart. |
-| Packaged `.app` | Passed the same complete Electron smoke checks using its bundled backend and UI from the application bundle. |
-| Visual inspection | Packaged login and populated dashboard screenshots inspected; bundled fonts, icons and photograph load correctly. |
-| Installer integrity | DMG verified by `hdiutil verify`; DMG and ZIP match `release/SHA256SUMS.txt`. |
-| Desktop frontend runtime dependency audit | Zero reported production dependency vulnerabilities after compatible Axios/follow-redirects patches in the desktop lockfile. |
-| Parent repository changes | No parent frontend/backend files changed. All new project files are under `desktop-app`. Existing unrelated `output/` and `tmp/` folders were left untouched. |
+| Frozen backend | Passed setup, login, persistence, backup, restart and offline password reset using its bundled Python runtime. |
+| Packaged application | Passed setup, login, navigation, CSV imports, billing, backup and persistence after restart. |
+| Offline recovery | Sign-in and Forgot password screens expose the button. Native cancellation leaves the page unchanged; confirming opens the reset form. Reset and subsequent sign-in with the new password passed without email configuration. |
+| Installer integrity | DMG passed `hdiutil verify`; ZIP passed `unzip -tq`. SHA-256 checksums are in `release/SHA256SUMS.txt`. |
+| Installed application | `/Applications/PHARMA ERP.app` was updated to 0.2.2 after the user closed it. Its application archive matches the tested release. |
 
-## Built artifacts
+## Current artifacts
 
-- `release/PHARMA-ERP-0.1.0-mac-arm64.dmg`
-- `release/PHARMA-ERP-0.1.0-mac-arm64.zip`
-- `release/mac-arm64/PHARMA ERP.app`
+- `release/PHARMA-ERP-0.2.2-mac-arm64.dmg`
+- `release/PHARMA-ERP-0.2.2-mac-arm64.zip`
+- `release/PHARMA-ERP-0.2.2-windows-x64-setup.exe`
 - `release/SHA256SUMS.txt`
 
-These local builds are unsigned and have not been Apple-notarized. Signing identities and credentials are not included.
+Only the latest installers and Mac ZIP remain. The unpacked Mac build copy was
+removed after installation to prevent a duplicate app entry in macOS. Older installers, block maps, PyInstaller
+working files, download caches and older test screenshots were removed. The latest
+runtime build, development dependencies, Node 22 runtime and validation evidence
+were retained. Cleanup removed approximately **1058.4 MiB** of generated files.
 
 ## Evidence
 
-`test-output/packaged/smoke-result.json` records the packaged application's checks. That folder contains screenshots of first-run setup, the unchanged login, dashboard, migration preview and populated dashboard after backend restart. The source and frozen smoke checks use temporary user-data directories; no real pharmacy data was read or modified.
+`test-output/packaged-0.2.2/smoke-result.json` records the packaged application
+checks alongside screenshots. Current logs and the cleanup inventory are in
+`.cache/*0.2.2*`. DMG creation initially failed inside the sandbox and completed
+successfully with access to macOS disk-image services.
 
-Local detailed build and regression logs are in `.cache/package-mac.log` and `.cache/tests-final.log`. Generated artifacts, caches, virtual environments and test screenshots are ignored by Git; all remain present in this desktop project directory.
+Tests used disposable data directories. Installation replaced only the application
+bundle; the user's pharmacy data folder was not modified by the installation or
+cleanup. The hosted API and its database were not used by desktop checks.
 
-## Platform and service limits
+## Windows x64 validation
 
-Windows x64 and Intel macOS packages have not been built or executed on this Apple Silicon machine. `ci/build-desktop.yml` supplies native Windows x64, Intel macOS and Apple Silicon macOS jobs; see the README for enabling it. Distribution commands reject a mismatched operating system or Python/Node processor architecture before creating a misleading installer.
+The Windows installer was built on a native GitHub Windows runner from commit
+`6cf70d9a22e9d4694a3c450320a335a52fad5fd8` on `build/windows-0.2.2`.
+The [successful build run](https://github.com/vijaysoni9097-stack/erp/actions/runs/46166191077)
+passed all 4 native runtime tests, 13 desktop integration/storage tests, 109 backend
+regression tests and 14 frontend scripts. Bundled-backend and Electron desktop
+smoke checks passed, including offline password reset and subsequent sign-in.
 
-Live SMTP, WhatsApp delivery and physical printer output were not invoked. They require the installation's provider credentials or printer and, for external services, internet access. Email link creation, the existing invoice renderer and backend credit/notification behavior are covered by automated tests. The desktop uses the existing invoice print/file flows.
+The first Windows run exposed SQLite connections left open during backup
+validation and copying. The adapter now explicitly closes each connection before
+moving or deleting backup files. Regression tests verify both successful and
+failed validation release their file handles.
 
-The public web backend and its database were never used by the desktop checks. Desktop data starts in its own local SQLite file. Existing web placeholders, including Messages, remain unchanged.
+The downloaded artifact matched GitHub's SHA-256 archive digest. The extracted
+installer matched its supplied checksum and has valid Windows executable headers.
+The temporary artifact ZIP was removed after extraction. Its receipt and complete
+Windows logs are in `.cache/windows-build-0.2.2.json` and
+`.cache/windows-tests-0.2.2.log`; screenshots and the smoke report are in
+`test-output/windows-0.2.2/`.
+
+## Platform limits
+
+Installers are available for Apple Silicon Macs and Windows x64. Intel macOS has
+not been built. These builds are unsigned; the Mac installer is not notarized.
+The Windows NSIS setup wizard was not interactively installed by the build job;
+the job tested the bundled backend and desktop runtime on Windows.
+
+Live SMTP, WhatsApp delivery and physical printer output were not invoked.

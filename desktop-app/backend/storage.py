@@ -1,4 +1,5 @@
 """SQLite snapshots include committed WAL data; never copy a live database file."""
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 import os
@@ -11,7 +12,7 @@ def validate_backup(source):
     if not source.is_file():
         raise ValueError('Choose a PHARMA ERP SQLite backup file')
     try:
-        with sqlite3.connect(source.as_uri() + '?mode=ro', uri=True) as db:
+        with closing(sqlite3.connect(source.as_uri() + '?mode=ro', uri=True)) as db:
             if db.execute('PRAGMA quick_check').fetchall() != [('ok',)]:
                 raise ValueError('The selected database did not pass its integrity check')
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -32,8 +33,10 @@ def snapshot(source, destination):
     destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = destination.with_name(destination.name + '.' + uuid4().hex + '.tmp')
     try:
-        with sqlite3.connect(source.as_uri() + '?mode=ro', uri=True) as original:
-            with sqlite3.connect(temporary) as target:
+        # A SQLite connection's context manager commits/rolls back but does not
+        # close it. Windows requires all handles closed before replace/unlink.
+        with closing(sqlite3.connect(source.as_uri() + '?mode=ro', uri=True)) as original:
+            with closing(sqlite3.connect(temporary)) as target, target:
                 original.backup(target)
         os.chmod(temporary, 0o600)
         validate_backup(temporary)

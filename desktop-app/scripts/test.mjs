@@ -8,7 +8,7 @@ const env = { ...process.env, DATABASE_URL: `sqlite:///${path.join(temporary, 't
   REQUIRE_POSTGRES: 'false', DEBUG: 'false', PYTHONDONTWRITEBYTECODE: '1',
   PYTHONPATH: [path.join(root, 'backend'), path.join(root, 'backend/tests')].join(path.delimiter) };
 try {
-  run(process.execPath, ['--test', 'tests/runtime.test.cjs']);
+  run(process.execPath, ['--test', 'tests/runtime.test.cjs', 'tests/licensing.test.cjs']);
   run(requirePython(), ['-m', 'unittest', 'discover', '-s', path.join(root, 'tests'), '-p', 'test_*.py'], { cwd: temporary, env });
   run(requirePython(), ['-m', 'unittest', 'discover', '-s', path.join(root, 'backend/tests')], { cwd: temporary, env });
   npm(['test', '--prefix', 'frontend']);

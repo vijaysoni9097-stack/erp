@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { Backend, deepLinkPath, isLocalUrl, isMainWindowRequest } = require('./runtime.cjs');
 
+const licensing = require('./licensing.cjs');
 const project = path.resolve(__dirname, '..');
 const smoke = process.argv.includes('--smoke-test');
 const development = process.argv.includes('--development-backend');
@@ -70,6 +71,7 @@ async function start() {
     if (process.defaultApp) app.setAsDefaultProtocolClient('pharma-erp', process.execPath, [project]);
     else app.setAsDefaultProtocolClient('pharma-erp');
   }
+  if (!smoke || app.isPackaged) { licensing.init(dataDir); await licensing.ensure(); }
   await launchBackend();
   window = new BrowserWindow({ width: 1440, height: 960, minWidth: 900, minHeight: 650,
     icon: path.join(project, 'resources/icon.png'),
@@ -91,6 +93,7 @@ async function start() {
   installMenu();
   await window.loadURL(backend.origin + (backend.setupRequired ? '/desktop/setup' : pendingLink || '/'));
   window.show();
+  if (!smoke || app.isPackaged) licensing.watch(() => { app.relaunch(); app.exit(0); });
   if (smoke) await require('./smoke.cjs').run({ app, window, backend, launchBackend, getBackend: () => backend, project, dataDir });
 }
 
@@ -108,6 +111,7 @@ function installMenu() {
   const template = [
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { label: 'File', submenu: [
+      { label: 'Activation & Renewal…', click: () => licensing.open() },
       { label: 'Reset Local Owner Password…', click: guarded(resetLocalOwnerPassword) },
       { type: 'separator' },
       { label: 'Back Up Database…', click: guarded(backupDatabase) },

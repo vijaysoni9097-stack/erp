@@ -28,3 +28,7 @@ assert.ok(!opening.body.children.some(node=>node.tag==='table'));
 assert.equal(invoiceLabel({sale_id:4}),'INV-000004');
 assert.equal(invoiceLabel({sale_id:4,import_details:details}),details.source_reference);
 console.log('Invoice checks passed: saved customer, mobile, prescriber, medicine/batch/expiry, discounts, totals, payment and literal untrusted text.');
+
+const gstInvoice = makeDoc();
+populateInvoice(gstInvoice, {...invoice, subtotal:'180.00', tax_amount:'32.40', total_amount:'212.40', items:[{...invoice.items[0], hsn_code:'3004', gst_rate:'18', gst_amount:'32.40', line_total:'212.40'}]}, [], v=>'INR '+Number(v).toFixed(2));
+for (const text of ['3004','18%','INR 32.40','INR 180.00','INR 212.40','Taxable value']) assert.ok(gstInvoice.body.text.includes(text), text);

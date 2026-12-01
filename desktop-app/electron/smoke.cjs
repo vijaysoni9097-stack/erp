@@ -51,10 +51,21 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
   assert.equal((await fetch(backend.origin + '/desktop/status')).status, 403);
   let auth = await backend.request('/api/v1/auth/login', { method: 'POST', body: { mobile: credentials.phone, password: credentials.password } });
   const medicine = await backend.request('/api/v1/medicines', { method: 'POST', bearer: auth.access_token,
-    body: { name: 'Desktop Medicine', sku: 'DESKTOP-1', batch_number: 'LOCAL-B1', expiry_date: '2035-12-31', purchase_price: '5.00', selling_price: '10.00', stock_quantity: 20 } });
+    body: { name: 'Desktop Medicine', sku: 'DESKTOP-1', batch_number: 'LOCAL-B1', expiry_date: '2035-12-31', purchase_price: '5.00', selling_price: '10.00', gst_rate: '12', hsn_code: '3004', stock_quantity: 20 } });
   const checkout = { request_id: randomUUID(), patient_name: 'Desktop Patient', customer_mobile: '9876543210',
     items: [{ medicine_id: medicine.id, quantity: 2 }], payment: { method: 'cash', tendered: '20', confirmed: true } };
-  await backend.request('/api/v1/sales/checkout', { method: 'POST', bearer: auth.access_token, body: checkout });
+  const gstSale = await backend.request('/api/v1/sales/checkout', { method: 'POST', bearer: auth.access_token, body: checkout });
+  assert.equal(Number(gstSale.total_amount), 20);
+  assert.equal(Number(gstSale.tax_amount), 2.14);
+  assert.equal(Number(gstSale.subtotal), 17.86);
+  await window.loadURL(backend.origin + '/dispense');
+  await until(window, `document.querySelector('[aria-label="Add Desktop Medicine, batch LOCAL-B1"]') !== null`, 'GST medicine in dispensing');
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Add Desktop Medicine, batch LOCAL-B1"]').click()`);
+  await until(window, `document.querySelector('.dispense-cart')?.textContent.includes('GST 12% included')`, 'GST-inclusive bill preview');
+  await window.webContents.executeJavaScript(`document.querySelector('.dispense-totals').scrollIntoView({block:'center'})`);
+  await capture('07-gst-inclusive-dispensing');
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Remove Desktop Medicine"]').click()`);
+  await until(window, `document.querySelector('.dispense-cart-empty') !== null`, 'cleared disposable bill');
   const pages = ['/reference-library', '/medicines', '/stock-management', '/suppliers', '/orders', '/purchase-orders', '/expiry-alerts', '/users', '/settings/company', '/settings/import'];
   for (const route of pages) {
     await window.loadURL(backend.origin + route);
@@ -109,6 +120,44 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
   assert.equal((await backend.request('/api/v1/purchase-orders', { bearer: auth.access_token }))[0].items[0].medicine_id, null);
   assert.equal((await backend.request('/api/v1/sales', { bearer: auth.access_token })).length, 1);
   assert.equal((await backend.request('/api/v1/suppliers', { bearer: auth.access_token })).length, 1);
+  const supplier = (await backend.request('/api/v1/suppliers', { bearer: auth.access_token }))[0];
+  await backend.request(`/api/v1/suppliers/${supplier.id}`, { method: 'PUT', bearer: auth.access_token,
+    body: { name: supplier.name, gstin: '27ABCDE1234F1Z5' } });
+  await window.loadURL(backend.origin + '/login');
+  await until(window, `document.querySelector('#login-username') !== null`, 'sign-in after backend port change');
+  await login();
+  await window.loadURL(backend.origin + '/suppliers');
+  await until(window, `document.querySelector('.suppliers-table')?.textContent.includes('27ABCDE1234F1Z5')`, 'supplier GSTIN');
+  await capture('08-supplier-gstin');
+  await window.loadURL(backend.origin + '/purchase-orders?new=1');
+  await until(window, `document.querySelector('.purchase-order-dialog[open] select option[value="${supplier.id}"]') !== null`, 'new purchase order catalog');
+  await window.webContents.executeJavaScript(`(() => {
+    const select = document.querySelector('.purchase-order-dialog[open] select');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, '${supplier.id}');
+    select.dispatchEvent(new Event('change', { bubbles:true }));
+    const search = document.querySelector('.purchase-order-dialog[open] input[type="search"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, 'Desktop Medicine');
+    search.dispatchEvent(new Event('input', { bubbles:true }));
+  })()`);
+  await until(window, `Array.from(document.querySelectorAll('.purchase-order-search-results button')).some(button => button.querySelector('strong')?.textContent === 'Desktop Medicine' && button.textContent.includes('LOCAL-B1'))`, 'PO medicine search');
+  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.purchase-order-search-results button')).find(button => button.querySelector('strong')?.textContent === 'Desktop Medicine' && button.textContent.includes('LOCAL-B1')).click()`);
+  await until(window, `document.querySelector('[aria-label="Free units for Desktop Medicine"]') !== null`, 'purchase deal inputs');
+  await window.webContents.executeJavaScript(`(() => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    for (const [label, value] of [['Quantity','10'], ['Unit cost','100'], ['Free units','1'], ['Discount','10'], ['GST','12']]) {
+      const input = document.querySelector('[aria-label="' + label + ' for Desktop Medicine"]');
+      setter.call(input, value); input.dispatchEvent(new Event('input', { bubbles:true }));
+    }
+  })()`);
+  await capture('09-purchase-deal-preview');
+  await window.webContents.executeJavaScript(`document.querySelector('.purchase-order-dialog[open] form').requestSubmit()`);
+  await until(window, `document.querySelector('[aria-labelledby="purchase-order-detail-title"][open]')?.textContent.includes('10% discount')`, 'saved purchase deal');
+  const deal = (await backend.request('/api/v1/purchase-orders', { bearer: auth.access_token }))[0];
+  assert.equal(Number(deal.total_amount), 1008);
+  assert.equal(deal.items[0].free_quantity, 1);
+  assert.equal(deal.supplier_gstin, '27ABCDE1234F1Z5');
+  await capture('10-saved-purchase-deal');
+  await window.webContents.executeJavaScript(`localStorage.removeItem('erp_session')`);
   await window.loadURL(backend.origin + '/login');
   await until(window, `document.querySelector('#login-username') !== null`, 'login after restart');
   await until(window, `document.querySelector('.offline-recovery-button') !== null`, 'offline recovery on sign-in');
@@ -149,7 +198,7 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
   await capture('05-persistent-dashboard');
   fs.writeFileSync(path.join(output, 'smoke-result.json'), JSON.stringify({ passed: true,
     checks: ['first-run UI', 'login UI', 'superadmin dashboard', 'renderer isolation', 'bundled login image',
-      'loopback API guard', 'billing and stock ledger', ...pages, 'supplier CSV preview and commit', 'sample CSV templates', 'opening stock import', 'opening cash import', 'name-only PO', 'offline reference library', 'database backup', 'offline recovery on sign-in and Forgot password', 'native recovery cancellation', 'offline owner password reset through screen button', 'persistence after backend restart'],
+      'loopback API guard', 'billing and stock ledger', ...pages, 'supplier CSV preview and commit', 'sample CSV templates', 'opening stock import', 'opening cash import', 'name-only PO', 'offline reference library', 'database backup', 'GST-inclusive dispensing', 'supplier GSTIN', 'purchase discounts and free units', 'offline recovery on sign-in and Forgot password', 'native recovery cancellation', 'offline owner password reset through screen button', 'persistence after backend restart'],
     platform: process.platform, architecture: process.arch, version: app.getVersion() }, null, 2) + '\n');
   process.stdout.write(`Desktop smoke test passed. Screenshots and report: ${output}\n`);
   app.quit();

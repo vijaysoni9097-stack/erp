@@ -93,3 +93,7 @@
 .purchase-order-modal-footer { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -4px 12px rgba(22,32,55,.04); }
 
 .purchase-order-workflow { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+
+.purchase-order-deal-fields { display: grid; grid-template-columns: repeat(3, minmax(70px, 1fr)); gap: 8px; min-width: 230px; }
+.purchase-order-deal-fields label { font-size: 11px; }
+.purchase-order-deal-fields input { min-width: 65px; padding-inline: 7px; }

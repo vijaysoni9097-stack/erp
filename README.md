@@ -98,3 +98,6 @@ Open the repository root, install the recommended Python extensions, and configu
 There is also a combined frontend/backend task and an isolated backend test task. The local frontend continues to call Render unless you explicitly set `frontend/.env.local` to `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1`. The backend launcher requires explicit database configuration and defaults to requiring PostgreSQL.
 
 Customer credit, partial payments, repayment tracking and WhatsApp setup: [Customer credit guide](docs/CUSTOMER_CREDIT.md).
+
+Supplier GSTINs, GST-inclusive dispensing, and purchase discounts/free units:
+[GST and purchase deals guide](docs/gst-and-deals.md).

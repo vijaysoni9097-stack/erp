@@ -5,6 +5,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class PurchaseItemCreate(BaseModel):
+    free_quantity: int = Field(default=0, ge=0, le=2147483647, strict=True)
+    discount_percent: Decimal = Field(default=Decimal('0'), ge=0, le=100, max_digits=5, decimal_places=2)
+    gst_rate: Decimal = Field(default=Decimal('0'), ge=0, le=100, max_digits=5, decimal_places=2)
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     medicine_id: int | None = Field(default=None, gt=0)
     medicine_name: str | None = Field(default=None, min_length=2, max_length=150)
@@ -16,6 +19,8 @@ class PurchaseItemCreate(BaseModel):
     def item_identity(self):
         if (self.medicine_id is None) == (self.medicine_name is None):
             raise ValueError('Choose an existing medicine or enter a new medicine name')
+        if self.quantity + self.free_quantity > 2147483647:
+            raise ValueError('Paid and free units exceed the supported quantity')
         return self
 
 
@@ -37,6 +42,9 @@ class PurchaseOrderCreate(BaseModel):
 
 
 class PurchaseItemRead(BaseModel):
+    free_quantity: int = 0
+    discount_percent: Decimal = Decimal('0')
+    gst_rate: Decimal = Decimal('0')
     model_config = ConfigDict(from_attributes=True)
     id: int
     medicine_id: int | None
@@ -50,6 +58,7 @@ class PurchaseItemRead(BaseModel):
 
 
 class PurchaseOrderRead(BaseModel):
+    supplier_gstin: str | None = None
     model_config = ConfigDict(from_attributes=True)
     id: int
     request_id: str
@@ -66,6 +75,9 @@ class PurchaseOrderRead(BaseModel):
 
 
 class ReceiptItemCreate(BaseModel):
+    free_quantity: int = Field(default=0, ge=0, le=2147483647, strict=True)
+    gst_rate: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
+    hsn_code: str | None = Field(default=None, pattern=r'^\d{4,8}$')
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     medicine_id: int | None = Field(default=None, gt=0)
     medicine_name: str | None = Field(default=None, min_length=2, max_length=150)
@@ -78,10 +90,12 @@ class ReceiptItemCreate(BaseModel):
 
     @model_validator(mode='after')
     def delivery_details(self):
-        if self.quantity > 0 and any(getattr(self, key) is None for key in ('batch_number', 'expiry_date', 'unit', 'purchase_price', 'selling_price')):
+        if self.quantity + self.free_quantity > 0 and any(getattr(self, key) is None for key in ('batch_number', 'expiry_date', 'unit', 'purchase_price', 'selling_price')):
             raise ValueError('Review batch, expiry, unit, purchase cost and selling price for every received medicine')
-        if self.quantity > 0 and self.expiry_date < date.today():
+        if self.quantity + self.free_quantity > 0 and self.expiry_date < date.today():
             raise ValueError('Expired medicines cannot be received for sale')
+        if self.quantity + self.free_quantity > 2147483647:
+            raise ValueError('Paid and free units exceed the supported quantity')
         return self
     order_item_id: int = Field(gt=0)
     quantity: int = Field(ge=0, le=2147483647, strict=True)
@@ -97,12 +111,13 @@ class ReceiptCreate(BaseModel):
     def validate_items(self):
         if len({item.order_item_id for item in self.items}) != len(self.items):
             raise ValueError('Each order item must appear only once')
-        if not any(item.quantity for item in self.items):
+        if not any(item.quantity + item.free_quantity for item in self.items):
             raise ValueError('Receive at least one unit')
         return self
 
 
 class ApprovalItem(BaseModel):
+    free_quantity: int | None = Field(default=None, ge=0, le=2147483647, strict=True)
     model_config = ConfigDict(extra='forbid')
     order_item_id: int = Field(gt=0)
     quantity: int = Field(gt=0, le=2147483647, strict=True)

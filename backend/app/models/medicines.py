@@ -28,6 +28,8 @@ class Medicine(Base):
     batch_number: Mapped[str] = mapped_column(String(80), index=True)
     expiry_date: Mapped[date] = mapped_column(Date(), index=True)
     purchase_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    gst_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, server_default='0')
+    hsn_code: Mapped[str | None] = mapped_column(String(8))
     selling_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     unit: Mapped[str] = mapped_column(String(30), default="number", server_default="number")
     stock_quantity: Mapped[int] = mapped_column(default=0)

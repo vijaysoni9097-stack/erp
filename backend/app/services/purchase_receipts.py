@@ -25,11 +25,17 @@ def received_totals(db):
                            .group_by(PurchaseReceiptItem.order_item_id)).all())
 
 
+def received_free_totals(db):
+    return dict(db.execute(select(PurchaseReceiptItem.order_item_id, func.sum(PurchaseReceiptItem.free_quantity))
+                           .group_by(PurchaseReceiptItem.order_item_id)).all())
+
+
 def pending_receipt(actor=Depends(get_current_profile), db: Session = Depends(get_db)):
     authorize(actor)
     orders = db.scalars(select(PurchaseOrder).options(selectinload(PurchaseOrder.items))
                         .where(PurchaseOrder.status.in_(PENDING)).order_by(PurchaseOrder.id)).all()
     totals = received_totals(db)
+    free_totals = received_free_totals(db)
     medicine_ids = {item.medicine_id for order in orders for item in order.items if item.medicine_id is not None}
     medicines = {m.id: m for m in db.scalars(select(Medicine).where(Medicine.id.in_(medicine_ids)))} if medicine_ids else {}
     result = []
@@ -45,6 +51,9 @@ def pending_receipt(actor=Depends(get_current_profile), db: Session = Depends(ge
                 item['sku'] = medicine.sku
             item['purchase_price'] = str(medicine.purchase_price) if medicine else None
             item['selling_price'] = str(medicine.selling_price) if medicine else None
+            item['hsn_code'] = medicine.hsn_code if medicine else None
+            item['received_free_quantity'] = free_totals.get(item['id'], 0)
+            item['remaining_free_quantity'] = max(0, item['free_quantity'] - item['received_free_quantity'])
             item['received_quantity'] = totals.get(item['id'], 0)
             item['remaining_quantity'] = max(0, item['quantity'] - item['received_quantity'])
         result.append(data)
@@ -58,6 +67,10 @@ def receive(order_id: int, payload: ReceiptCreate, actor=Depends(get_current_pro
     lock_inventory(db)
     exclusions = {i: {'medicine_id', 'medicine_name', 'generic_name'} - item.model_fields_set
                   for i, item in enumerate(payload.items)}
+    for i, item in enumerate(payload.items):
+        exclusions[i].update(key for key in ('gst_rate', 'hsn_code') if key not in item.model_fields_set)
+        if item.gst_rate is None: exclusions[i].add('gst_rate')
+        if not item.free_quantity: exclusions[i].add('free_quantity')
     fingerprint = sha256(payload.model_dump_json(exclude={'items': exclusions}).encode()).hexdigest()
 
     def replay(prior):
@@ -85,11 +98,14 @@ def receive(order_id: int, payload: ReceiptCreate, actor=Depends(get_current_pro
     receipt.items = []
     try:
         for item in payload.items:
-            if not item.quantity:
+            units = item.quantity + item.free_quantity
+            if not units:
                 continue
             line = catalog[item.order_item_id]
             if item.quantity > line.quantity - received_totals(db).get(line.id, 0):
                 raise HTTPException(422, 'Received quantity exceeds the approved remaining quantity')
+            if item.free_quantity > line.free_quantity - received_free_totals(db).get(line.id, 0):
+                raise HTTPException(422, 'Free units exceed the approved remaining free quantity')
             if line.medicine_id is not None and item.medicine_id not in (None, line.medicine_id):
                 raise HTTPException(422, 'An existing PO medicine cannot be replaced during receiving')
             original_id = line.medicine_id or item.medicine_id
@@ -116,6 +132,8 @@ def receive(order_id: int, payload: ReceiptCreate, actor=Depends(get_current_pro
                     sku=f"{original.sku[:25]}-{uuid4().hex[:20]}", batch_number=item.batch_number,
                     expiry_date=item.expiry_date, stock_quantity=0, reorder_level=original.reorder_level)
                 db.add(target)
+            target.gst_rate = item.gst_rate if item.gst_rate is not None else (line.gst_rate or (original.gst_rate if original else 0))
+            target.hsn_code = item.hsn_code if 'hsn_code' in item.model_fields_set else (original.hsn_code if original else None)
             target.unit = item.unit
             target.purchase_price = item.purchase_price
             target.selling_price = item.selling_price
@@ -125,17 +143,18 @@ def receive(order_id: int, payload: ReceiptCreate, actor=Depends(get_current_pro
             if line.medicine_id is None:
                 line.medicine_id = medicine_id
             changed = db.execute(update(Medicine).where(Medicine.id == medicine_id,
-                                 Medicine.stock_quantity <= 2147483647 - item.quantity)
-                                 .values(stock_quantity=Medicine.stock_quantity + item.quantity))
+                                 Medicine.stock_quantity <= 2147483647 - units)
+                                 .values(stock_quantity=Medicine.stock_quantity + units))
             if changed.rowcount != 1:
                 raise HTTPException(409, 'Medicine unavailable or stock exceeds supported limit')
-            receipt.items.append(PurchaseReceiptItem(order_item_id=item.order_item_id, medicine_id=medicine_id, quantity=item.quantity))
+            receipt.items.append(PurchaseReceiptItem(order_item_id=item.order_item_id, medicine_id=medicine_id, quantity=item.quantity, free_quantity=item.free_quantity))
             db.add(StockMovement(medicine_id=medicine_id, movement_type=StockMovementType.received,
-                                 quantity_change=item.quantity, note=f'PO #{order_id}; receipt {payload.request_id}; reviewed by admin #{actor.id}; batch {item.batch_number}; expiry {item.expiry_date}; unit {item.unit}; purchase {item.purchase_price}; selling {item.selling_price}'))
+                                 quantity_change=units, note=f'PO #{order_id}; receipt {payload.request_id}; paid units {item.quantity}; free units {item.free_quantity}; reviewed by admin #{actor.id}; batch {item.batch_number}; expiry {item.expiry_date}; unit {item.unit}; purchase {item.purchase_price}; selling {item.selling_price}'))
         db.add(receipt)
         db.flush()
         totals = received_totals(db)
-        order.status = 'received' if payload.close_order or all(totals.get(i.id, 0) >= i.quantity for i in order.items) else 'partially_received'
+        free_totals = received_free_totals(db)
+        order.status = 'received' if payload.close_order or all(totals.get(i.id, 0) >= i.quantity and free_totals.get(i.id, 0) >= i.free_quantity for i in order.items) else 'partially_received'
         db.commit()
     except IntegrityError:
         db.rollback()

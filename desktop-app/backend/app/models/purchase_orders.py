@@ -13,6 +13,7 @@ class PurchaseOrder(Base):
     request_hash: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[int] = mapped_column(Integer())
     supplier_id: Mapped[int] = mapped_column(ForeignKey('suppliers.id'))
+    supplier_gstin: Mapped[str | None] = mapped_column(String(15))
     supplier_name: Mapped[str] = mapped_column(String(150))
     currency: Mapped[str] = mapped_column(String(3))
     status: Mapped[str] = mapped_column(String(30), default='pending_approval', index=True)
@@ -33,6 +34,9 @@ class PurchaseOrderItem(Base):
     batch_number: Mapped[str] = mapped_column(String(80))
     unit: Mapped[str] = mapped_column(String(30), default='number', server_default='number')
     quantity: Mapped[int] = mapped_column(Integer())
+    free_quantity: Mapped[int] = mapped_column(Integer(), default=0, server_default='0')
+    discount_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, server_default='0')
+    gst_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, server_default='0')
     unit_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     line_total: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
 
@@ -54,4 +58,5 @@ class PurchaseReceiptItem(Base):
     receipt_id: Mapped[int] = mapped_column(ForeignKey('purchase_receipts.id'))
     order_item_id: Mapped[int] = mapped_column(ForeignKey('purchase_order_items.id'), index=True)
     medicine_id: Mapped[int | None] = mapped_column(ForeignKey('medicines.id'))
+    free_quantity: Mapped[int] = mapped_column(Integer(), default=0, server_default='0')
     quantity: Mapped[int] = mapped_column(Integer())

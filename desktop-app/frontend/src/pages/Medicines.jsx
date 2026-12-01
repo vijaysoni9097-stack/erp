@@ -76,7 +76,7 @@ function Medicines() {
     const values = Object.fromEntries(new FormData(form));
     const payload = { ...values, supplier_id: values.supplier_id ? Number(values.supplier_id) : null,
       generic_name: values.generic_name || null, stock_quantity: 0,
-      reorder_level: Number(values.reorder_level), purchase_price: Number(values.purchase_price), selling_price: Number(values.selling_price) };
+      reorder_level: Number(values.reorder_level), purchase_price: Number(values.purchase_price), selling_price: Number(values.selling_price), gst_rate: Number(values.gst_rate || 0), hsn_code: values.hsn_code || null };
     saveLock.current = true;
     setSaving(true); setSaveError(''); setNotice('');
     try {
@@ -96,7 +96,7 @@ function Medicines() {
     const values = Object.fromEntries(new FormData(event.currentTarget));
     saveLock.current = true; setSaving(true); setSaveError('');
     try {
-      const { data } = await api.patch(`/medicines/${editing.id}/details`, { name: values.name, generic_name: values.generic_name || null });
+      const { data } = await api.patch(`/medicines/${editing.id}/details`, { name: values.name, generic_name: values.generic_name || null, gst_rate: Number(values.gst_rate || 0), hsn_code: values.hsn_code || null });
       setMedicines(current => current.map(m => m.id === data.id ? data : m).sort((a, b) => a.name.localeCompare(b.name)));
       setEditing(null); setNotice(`${data.name} details updated.`);
     } catch (err) {
@@ -173,6 +173,9 @@ function Medicines() {
             <fieldset disabled={saving} className="add-medicine-fields">
               <label>Medicine name<input autoFocus name="name" required minLength={2} maxLength={150} defaultValue={editing.name} /></label>
               <label>Salts / generic name (optional)<input name="generic_name" maxLength={150} defaultValue={editing.generic_name || ''} /></label>
+              <label>GST rate %<input name="gst_rate" type="number" min="0" max="100" step="0.01" required defaultValue={editing.gst_rate || 0} /></label>
+              <label>HSN code (optional)<input name="hsn_code" inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8} defaultValue={editing.hsn_code || ''} /></label>
+              <p>Selling prices include GST. Enter the applicable rate from your records; 0% is retained until configured.</p>
             </fieldset>
             <p className="add-medicine-note">Updates apply to this catalog batch. Saved PO and invoice names retain their original values.</p>
           </div>
@@ -185,10 +188,11 @@ function Medicines() {
           <div className="add-medicine-dialog-body">
             {saveError && <p className="add-medicine-error" role="alert">{saveError}</p>}
             <fieldset disabled={saving} className="add-medicine-fields">
-              {[['name','Medicine Name','text',150],['generic_name','Generic Name','text',150],['sku','SKU','text',50],['batch_number','Batch Number','text',80],['expiry_date','Expiry Date','date'],['purchase_price','Purchase Price','number'],['selling_price','Selling Price','number'],['reorder_level','Reorder Level','number']].map(([key,label,type,max]) => <label key={key}>{label}{key === 'generic_name' && ' (optional)'}<input autoFocus={key === 'name'} name={key} type={type} onChange={key === 'name' ? fillGenericName : undefined} list={nameSuggestions[key] ? `medicine-suggestions-${key}` : undefined} autoComplete={nameSuggestions[key] ? "off" : undefined} required={key !== 'generic_name'} maxLength={max} minLength={['name','sku'].includes(key) ? 2 : undefined} min={type === 'number' ? 0 : undefined} step={key.includes('price') ? '0.01' : type === 'number' ? '1' : undefined} defaultValue={key === 'reorder_level' ? 10 : undefined} /></label>)}
+              {[['name','Medicine Name','text',150],['generic_name','Generic Name','text',150],['sku','SKU','text',50],['batch_number','Batch Number','text',80],['expiry_date','Expiry Date','date'],['purchase_price','Purchase Price','number'],['selling_price','Selling Price (GST inclusive)','number'],['reorder_level','Reorder Level','number']].map(([key,label,type,max]) => <label key={key}>{label}{key === 'generic_name' && ' (optional)'}<input autoFocus={key === 'name'} name={key} type={type} onChange={key === 'name' ? fillGenericName : undefined} list={nameSuggestions[key] ? `medicine-suggestions-${key}` : undefined} autoComplete={nameSuggestions[key] ? "off" : undefined} required={key !== 'generic_name'} maxLength={max} minLength={['name','sku'].includes(key) ? 2 : undefined} min={type === 'number' ? 0 : undefined} step={key.includes('price') ? '0.01' : type === 'number' ? '1' : undefined} defaultValue={key === 'reorder_level' ? 10 : undefined} /></label>)}
               {Object.entries(nameSuggestions).map(([key, values]) => <datalist id={`medicine-suggestions-${key}`} key={key}>{values.map(value => <option key={value} value={value} />)}</datalist>)}
               <label>Supplier<select name="supplier_id"><option value="">No supplier</option>{Object.entries(suppliers).map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
             </fieldset>
+            <div className="settings-row"><label>GST rate %<input name="gst_rate" type="number" min="0" max="100" step="0.01" defaultValue="0" required /></label><label>HSN code (optional)<input name="hsn_code" inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8} /></label></div>
             {supplierError && <p className="add-medicine-note" role="status">Supplier options are unavailable. Close this form and refresh to reload them, or save without a supplier.</p>}
             <p className="add-medicine-note">Start typing a medicine or generic name to see suggestions from your saved catalog. Selecting a saved medicine fills its generic name when available. You can edit it or enter a new name.</p>
             <p className="add-medicine-note">Saving always creates a separate medicine entry, even when the medicine name matches an existing entry and you change the generic name. Use a unique SKU for the new entry. It starts with zero stock; receive stock separately before selling.</p>

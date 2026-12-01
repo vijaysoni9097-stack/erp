@@ -82,6 +82,14 @@ class SaleItem(Base):
     quantity: Mapped[int] = mapped_column()
     unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    gst_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, server_default='0')
+    gst_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default='0')
+    hsn_code: Mapped[str | None] = mapped_column(String(8))
+
+    @property
+    def taxable_amount(self):
+        return self.line_total - self.gst_amount
+
     discount_record: Mapped["SaleLineDiscount | None"] = relationship("SaleLineDiscount", uselist=False, cascade="all, delete-orphan")
 
     @property

@@ -17,8 +17,8 @@ export function populateInvoice(doc, invoice, medicines, money) {
     h1{font-size:23px;line-height:1.2;margin-bottom:6px}.address{white-space:pre-line;max-width:110mm}.document-type{font-size:12px;font-weight:700;letter-spacing:1px}
     .invoice-meta{text-align:right;white-space:nowrap}.invoice-meta strong{display:block;font-size:15px;margin:5px 0;white-space:normal;overflow-wrap:anywhere;max-width:70mm}.party{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;padding:12px;border:1px solid #ccc;margin-bottom:18px}
     .label{font-size:9px;text-transform:uppercase;letter-spacing:.6px;color:#555;margin-bottom:4px}.party strong{font-size:13px;overflow-wrap:anywhere}
-    table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.5pt;margin-bottom:14px}thead{display:table-header-group}tr{break-inside:avoid}th,td{padding:8px 5px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anywhere}
-    th{background:#f2f2f2;font-size:8pt;text-align:left}th:nth-child(1){width:5%}th:nth-child(2){width:23%}th:nth-child(3){width:12%}th:nth-child(4){width:11%}th:nth-child(5){width:6%}th:nth-child(6){width:12%}th:nth-child(7){width:8%}th:nth-child(8){width:11%}th:nth-child(9){width:12%}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.5pt;margin-bottom:14px}thead{display:table-header-group}tr{break-inside:avoid}th,td{padding:6px 3px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anywhere}
+    th{background:#f2f2f2;font-size:8pt;text-align:left}th:nth-child(1){width:3%}th:nth-child(2){width:18%}th:nth-child(3){width:8%}th:nth-child(4){width:7%}th:nth-child(5){width:5%}th:nth-child(6){width:9%}th:nth-child(7){width:6%}th:nth-child(8){width:8%}th:nth-child(9){width:6%}th:nth-child(10){width:5%}th:nth-child(11){width:10%}th:nth-child(12){width:15%}
     .number{text-align:right;font-variant-numeric:tabular-nums}.summary{display:grid;grid-template-columns:1fr 75mm;gap:25px;break-inside:avoid}.totals p{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #eee}.totals .grand{font-size:15px;font-weight:bold;border-top:2px solid #222;border-bottom:2px solid #222;margin-top:6px;padding:9px 0}
     .payment p{margin:4px 0;overflow-wrap:anywhere}.status{font-weight:bold;font-size:12px}.footer{border-top:1px solid #ccc;margin-top:30px;padding-top:12px;display:flex;justify-content:space-between;gap:20px;font-size:9px}.signature{text-align:right;min-width:45mm;padding-top:22px}
     @media screen{body{max-width:186mm;margin:24px auto;padding:0 8px}}
@@ -52,7 +52,7 @@ export function populateInvoice(doc, invoice, medicines, money) {
     add('strong',invoice.prescribed_by || invoice.doctor || 'Not recorded',prescriber);
     const table=add('table','');
     const head=add('tr','',add('thead','',table));
-    ['No.','Medicine','Batch','Expiry','Qty','Rate / unit','Disc. %','Discount','Net amount'].forEach((label,index)=>add('th',label,head,index>=4?'number':undefined));
+    ['No.','Medicine','Batch','Expiry','Qty','Rate / unit','Disc. %','Discount','HSN','GST %','GST included','Net amount'].forEach((label,index)=>add('th',label,head,index>=4?'number':undefined));
     const body=add('tbody','',table);
     const catalog=new Map(medicines.map(m=>[m.id,m]));
     invoice.items.forEach((item,index)=>{
@@ -64,7 +64,7 @@ export function populateInvoice(doc, invoice, medicines, money) {
     const expiry=item.expiry_date || medicine?.expiry_date;
     const expiryLabel=expiry?new Date(`${expiry}T12:00:00`).toLocaleDateString('en-IN',{month:'short',year:'numeric'}):'—';
     const row=add('tr','',body);
-    [index+1,item.medicine_name || medicine?.name || `Medicine #${item.medicine_id}`,item.batch_number || medicine?.batch_number || '—',expiryLabel,item.quantity,money(original),`${Number(item.discount_percent||0)}%`,money(discount/100),money(item.line_total)].forEach((value,column)=>add('td',value,row,column>=4?'number':undefined));
+    [index+1,item.medicine_name || medicine?.name || `Medicine #${item.medicine_id}`,item.batch_number || medicine?.batch_number || '—',expiryLabel,item.quantity,money(original),`${Number(item.discount_percent||0)}%`,money(discount/100),item.hsn_code || '—',`${Number(item.gst_rate || 0)}%`,money(item.gst_amount || 0),money(item.line_total)].forEach((value,column)=>add('td',value,row,column>=4?'number':undefined));
     });
   } else add('p','Customer debt brought forward from the previous software. This is a balance statement.',doc.body);
   if(invoice.import_details?.notes)add('p',invoice.import_details.notes);
@@ -87,7 +87,7 @@ export function populateInvoice(doc, invoice, medicines, money) {
   if(!opening){
     total('Gross amount',grossPaise/100);
     total('Less discount',discountPaise/100);
-    total('Subtotal',invoice.subtotal);
+    total('Taxable value',invoice.subtotal);
     total('GST / tax recorded',invoice.tax_amount);
   }
   total(opening?'Opening balance':'Invoice total',invoice.total_amount,true);

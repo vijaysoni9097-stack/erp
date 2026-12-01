@@ -37,6 +37,8 @@ class MedicineAPI(BaseAPI):
             raise HTTPException(404, 'Medicine is unavailable')
         medicine.name = payload.name
         medicine.generic_name = payload.generic_name or None
+        if 'gst_rate' in payload.model_fields_set: medicine.gst_rate = payload.gst_rate
+        if 'hsn_code' in payload.model_fields_set: medicine.hsn_code = payload.hsn_code
         db.commit()
         db.refresh(medicine)
         return medicine

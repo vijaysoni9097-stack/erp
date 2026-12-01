@@ -56,7 +56,7 @@ class SaleAPI(BaseAPI):
         if actor.role not in ('pharmacist', 'admin', 'superadmin'):
             raise HTTPException(403, 'Pharmacist or administrator access required')
         if payload.customer_id is not None or payload.prescription_id is not None or payload.tax_amount:
-            raise HTTPException(422, 'Use patient and prescriber details for this checkout; tax is not configured')
+            raise HTTPException(422, 'Use patient and prescriber details; GST is calculated from medicine rates')
         return SaleAPI.post(payload, db)
 
     @staticmethod
@@ -118,13 +118,21 @@ class SaleAPI(BaseAPI):
             if medicines[item.medicine_id].stock_quantity < item.quantity:
                 raise HTTPException(status_code=422, detail=f"Insufficient stock for {medicines[item.medicine_id].name}")
         line_totals = {item.medicine_id: (medicines[item.medicine_id].selling_price * item.quantity * (Decimal('100')-item.discount_percent)/100).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) for item in payload.items}
-        subtotal = sum((line_totals[item.medicine_id] for item in payload.items), Decimal("0"))
+        from app.services.gst import inclusive_gst
+        grand_total = sum(line_totals.values(), Decimal('0'))
+        breakdown = {mid: inclusive_gst(total, medicines[mid].gst_rate) for mid, total in line_totals.items()}
+        gst_total = sum((tax for _, tax in breakdown.values()), Decimal('0'))
+        if gst_total and payload.tax_amount:
+            raise HTTPException(422, 'GST is calculated from medicine rates; do not submit additional tax')
+        tax_amount = gst_total or payload.tax_amount
+        subtotal = grand_total - gst_total
+        grand_total = subtotal + tax_amount
         if isinstance(payload, CheckoutCreate):
             payment = payload.payment
-            if payment.tendered < subtotal:
+            if payment.tendered < grand_total:
                 if not payload.credit_acknowledged or not payload.customer_mobile:
                     raise HTTPException(422, 'A valid customer mobile and credit acknowledgment are required for unpaid amounts')
-            elif payment.method != 'cash' and payment.tendered != subtotal:
+            elif payment.method != 'cash' and payment.tendered != grand_total:
                 raise HTTPException(422, 'Digital payment cannot exceed the bill total')
         customer_id = payload.customer_id
         if isinstance(payload, CheckoutCreate):
@@ -140,7 +148,7 @@ class SaleAPI(BaseAPI):
             db.add(prescription); db.flush()
             customer_id = customer.id
         sale = Sale(customer_id=customer_id, prescription_id=prescription.id if prescription else None,
-                    subtotal=subtotal, tax_amount=payload.tax_amount, total_amount=subtotal + payload.tax_amount)
+                    subtotal=subtotal, tax_amount=tax_amount, total_amount=grand_total)
         from app.models.company import CompanyRegistration, SaleCompany, SaleLineDiscount
         from app.models.billing import BillingSettings
         company = db.get(CompanyRegistration,1)
@@ -154,7 +162,8 @@ class SaleAPI(BaseAPI):
             line_total = line_totals[item.medicine_id]
             medicine.stock_quantity -= item.quantity
             entry = SaleItem(sale_id=sale.id, medicine_id=medicine.id, quantity=item.quantity,
-                            unit_price=medicine.selling_price, line_total=line_total)
+                            unit_price=medicine.selling_price, line_total=line_total,
+                            gst_rate=medicine.gst_rate, gst_amount=breakdown[medicine.id][1], hsn_code=medicine.hsn_code)
             entry.discount_record = SaleLineDiscount(original_unit_price=medicine.selling_price, discount_percent=item.discount_percent)
             db.add(entry)
             db.add(StockMovement(medicine_id=medicine.id, movement_type=StockMovementType.sale,

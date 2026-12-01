@@ -163,3 +163,26 @@ def migrate_provisional_purchase_items(engine):
             if engine.dialect.name == 'sqlite':
                 connection.exec_driver_sql('PRAGMA foreign_keys=ON')
                 connection.commit()
+
+
+def migrate_gst_and_purchase_deals(engine):
+    """Preserve existing stock/documents; historical rates and free units start at zero."""
+    additions = {
+        'suppliers': {'gstin': 'VARCHAR(15)'},
+        'medicines': {'gst_rate': 'NUMERIC(5,2) NOT NULL DEFAULT 0', 'hsn_code': 'VARCHAR(8)'},
+        'sale_items': {'gst_rate': 'NUMERIC(5,2) NOT NULL DEFAULT 0', 'gst_amount': 'NUMERIC(12,2) NOT NULL DEFAULT 0', 'hsn_code': 'VARCHAR(8)'},
+        'purchase_orders': {'supplier_gstin': 'VARCHAR(15)'},
+        'purchase_order_items': {'free_quantity': 'INTEGER NOT NULL DEFAULT 0', 'discount_percent': 'NUMERIC(5,2) NOT NULL DEFAULT 0', 'gst_rate': 'NUMERIC(5,2) NOT NULL DEFAULT 0'},
+        'purchase_receipt_items': {'free_quantity': 'INTEGER NOT NULL DEFAULT 0'},
+    }
+    with engine.begin() as connection:
+        if engine.dialect.name == 'postgresql':
+            connection.exec_driver_sql('SELECT pg_advisory_xact_lock(hashtext(current_schema()), 73145)')
+        tables = set(inspect(connection).get_table_names())
+        for table, fields in additions.items():
+            if table not in tables:
+                continue
+            columns = {c['name'] for c in inspect(connection).get_columns(table)}
+            for name, definition in fields.items():
+                if name not in columns:
+                    connection.exec_driver_sql(f'ALTER TABLE {table} ADD COLUMN {name} {definition}')

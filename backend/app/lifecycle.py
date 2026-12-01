@@ -20,6 +20,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     migrate_mobile_login(engine)
     migrate_medicine_unit(engine)
     migrate_provisional_purchase_items(engine)
+    from app.migrations import migrate_gst_and_purchase_deals
+    migrate_gst_and_purchase_deals(engine)
     with SessionLocal() as db:
         seed_settings(db)
     import asyncio

@@ -18,6 +18,13 @@ class SupplierCreate(BaseModel):
     phone: str | None = None
     email: str | None = None
     address: str | None = None
+    gstin: str | None = Field(default=None, max_length=15)
+
+    @field_validator('gstin', mode='before')
+    @classmethod
+    def supplier_gstin(cls, value):
+        from app.services.gst import normalize_gstin
+        return normalize_gstin(value)
 
 
 class SupplierRead(SupplierCreate, ORMModel):
@@ -26,6 +33,8 @@ class SupplierRead(SupplierCreate, ORMModel):
 
 
 class MedicineCreate(BaseModel):
+    gst_rate: Decimal = Field(default=Decimal('0'), ge=0, le=100, max_digits=5, decimal_places=2)
+    hsn_code: str | None = Field(default=None, pattern=r'^\d{4,8}$')
     unit: str = Field(default="number", min_length=1, max_length=30)
     name: str = Field(min_length=2, max_length=150)
     generic_name: str | None = None
@@ -45,6 +54,8 @@ class MedicineRead(MedicineCreate, ORMModel):
 
 
 class MedicineDetailsUpdate(BaseModel):
+    gst_rate: Decimal = Field(default=Decimal('0'), ge=0, le=100, max_digits=5, decimal_places=2)
+    hsn_code: str | None = Field(default=None, pattern=r'^\d{4,8}$')
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     name: str = Field(min_length=2, max_length=150)
     generic_name: str | None = Field(default=None, max_length=150)
@@ -142,6 +153,10 @@ class CheckoutCreate(SaleCreate):
 
 
 class SaleItemRead(ORMModel):
+    gst_rate: Decimal = Decimal('0')
+    gst_amount: Decimal = Decimal('0')
+    taxable_amount: Decimal
+    hsn_code: str | None = None
     medicine_name: str | None = None
     batch_number: str | None = None
     expiry_date: date | None = None

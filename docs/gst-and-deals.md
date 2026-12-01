@@ -41,5 +41,5 @@ The startup migration adds these fields without changing existing stock, prices,
 invoice amounts or order quantities. Legacy GST rates, purchase discounts and free units
 start at zero; existing sales discounts are preserved, and older imported invoice tax totals retain their recorded values.
 
-The web and desktop source share these changes. Existing installed desktop builds
-need to be rebuilt to include this update; current release files are unchanged.
+The web and desktop source share these changes. Desktop release 0.2.3 includes this update. Install the matching Mac or Windows
+installer to update an existing 0.2.2 installation.

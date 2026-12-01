@@ -18,11 +18,17 @@ used. There is no default password. Users created in **User Management** belong 
 this installation. Web accounts and cloud transactions do not automatically appear
 on this computer; use migration CSV templates to bring over shop records.
 
-## Version 0.2.2
+## Version 0.2.3
 
 The sign-in and Forgot password screens now include **Offline owner password
 reset**. It opens native confirmation and works without internet, email or SMTP.
 The File menu recovery option remains available.
+
+This release adds supplier GSTINs, medicine GST rates and HSN codes, GST-inclusive
+bill/invoice breakdowns, purchase discounts, and free-unit deals with separate
+paid/free delivery tracking. Existing prices stay GST-inclusive. Configure each
+medicine's rate under **Medicines → Edit details**; legacy rates start at 0%.
+Website registration and computer-bound activation remain available.
 
 This desktop release includes the current web workflows:
 

@@ -1,6 +1,6 @@
 {
   "name": "pharma-erp-desktop",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "description": "PHARMA ERP desktop application with the existing web interface and local SQLite storage",
   "author": "PHARMA ERP",

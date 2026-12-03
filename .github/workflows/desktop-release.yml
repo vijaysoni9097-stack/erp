@@ -1,0 +1,145 @@
+name: Verified desktop release
+on:
+  push:
+    branches: [feature/ui_0.2, main]
+    paths:
+      - desktop-app/**
+      - frontend/**
+      - backend/**
+      - .github/workflows/desktop-release.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pharma-desktop-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  native:
+    name: Build and verify ${{ matrix.platform }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x64
+            os: windows-2025
+            architecture: x64
+          - platform: macos-arm64
+            os: macos-15
+            architecture: arm64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop-app
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          architecture: ${{ matrix.architecture }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+          architecture: ${{ matrix.architecture }}
+      - name: Generate desktop snapshot from this committed web source
+        run: npm run sync:web
+      - name: Install locked desktop dependencies
+        run: npm ci
+      - name: Set up native runtime and frontend
+        run: ERP_DESKTOP_PYTHON="$(python -c 'import sys; print(sys.executable)')" npm run setup
+      - name: Verify source and business workflows
+        run: npm run verify:source && npm run build:ui && npm test
+      - name: Freeze native backend
+        run: npm run build
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: node node_modules/electron-builder/cli.js --win --x64 --publish never
+      - name: Build Apple-silicon Mac ZIP
+        if: runner.os == 'macOS'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          test "$(uname -m)" = arm64
+          node node_modules/electron-builder/cli.js --mac zip --arm64 --publish never
+          version=$(node -p 'require("./package.json").version')
+          unzip -tq "release/PHARMA-ERP-$version-mac-arm64.zip"
+          file "release/mac-arm64/PHARMA ERP.app/Contents/MacOS/PHARMA ERP" | grep arm64
+      - name: Verify frozen backend and desktop startup
+        run: npm run test:frozen && npm run test:smoke
+      - name: Verify Windows installer and installed startup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release/*-windows-x64-setup.exe | Select-Object -First 1
+          if (-not $installer) { throw 'Installer is missing.' }
+          $destination = Join-Path $env:RUNNER_TEMP 'pharma-install-check'
+          $setup = Start-Process $installer.FullName -ArgumentList @('/S',"/D=$destination") -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer failed: $($setup.ExitCode)." }
+          $binary = Join-Path $destination 'PHARMA ERP.exe'
+          if (-not (Test-Path $binary)) { throw 'Installed executable is missing.' }
+          $app = Start-Process $binary -PassThru
+          Start-Sleep -Seconds 8
+          if ($app.HasExited) { throw "Installed application exited: $($app.ExitCode)." }
+          $null = $app.CloseMainWindow()
+          if (-not $app.WaitForExit(5000)) { $app.Kill(); $app.WaitForExit() }
+      - name: Record package provenance and checksum
+        run: node scripts/release-manifest.mjs ${{ matrix.platform }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pharma-erp-${{ matrix.platform }}
+          path: |
+            desktop-app/release/*.exe
+            desktop-app/release/*.zip
+            desktop-app/release/platform-manifest.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+  paired:
+    name: Verify matching Windows and Mac release
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: pharma-erp-*
+          path: artifacts/incoming
+      - name: Verify the complete source-matched pair
+        run: node desktop-app/scripts/release-manifest.mjs combine artifacts/incoming artifacts/paired
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: PharmaERP-desktop-release
+          path: artifacts/paired/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish-downloads:
+    name: Publish verified downloads to GitHub
+    needs: paired
+    if: vars.DOWNLOADS_PUBLISH_ENABLED == 'true' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/feature/ui_0.2' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: PharmaERP-desktop-release
+          path: artifacts/publishing
+      - uses: Vijaysoni9097/engineersquare-downloads/.github/actions/publish@231388760f76cb9cc81c883be2686da785eb070d
+        with:
+          product: pharma-erp
+          manifest: artifacts/publishing/release-manifest.json
+          directory: artifacts/publishing
+          app-id: ${{ vars.DOWNLOADS_APP_ID }}
+          private-key: ${{ secrets.DOWNLOADS_APP_PRIVATE_KEY }}
+

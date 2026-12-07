@@ -1,6 +1,6 @@
 {
   "name": "pre-clinic-desktop",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "description": "pre-clinic desktop application with the existing web interface and local SQLite storage",
   "author": "pre-clinic",
@@ -71,7 +71,10 @@
         "zip"
       ],
       "hardenedRuntime": true,
-      "artifactName": "pre-clinic-${version}-mac-${arch}.${ext}"
+      "artifactName": "pre-clinic-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "entitlements": "resources/entitlements.mac.plist",
+      "entitlementsInherit": "resources/entitlements.mac.plist"
     },
     "dmg": {
       "title": "pre-clinic ${version}",

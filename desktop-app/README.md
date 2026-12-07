@@ -147,7 +147,20 @@ the repository's `.github/workflows/build-desktop.yml` to enable native Windows,
 Intel macOS and Apple Silicon macOS builds. It also supports a standalone desktop
 repository. Each platform runs its tests and uploads its own installers.
 
-Unsigned builds work for local testing. Public distribution requires your own Apple Developer signing/notarization identity and Windows signing certificate. The repository contains no certificates, signing passwords or provider credentials. Standard electron-builder signing environment variables can be supplied by your release pipeline. See [Electron's security guidance](https://www.electronjs.org/docs/latest/tutorial/security) and [electron-builder](https://www.electron.build/) for release configuration.
+Mac test builds use an explicit ad-hoc signature for the complete app bundle,
+including nested code, with hardened-runtime entitlements for Electron. The Mac
+ZIP is extracted and checked with `codesign --verify --deep --strict` before
+publication. Version 0.2.4 fixes the incomplete signature in the earlier packages
+that caused macOS to report the app as damaged.
+
+Ad-hoc signing does not identify Engineer Square to Apple or provide notarization.
+For these test builds, macOS may still require **System Settings → Privacy &
+Security → Open Anyway** after the first launch attempt, as described in
+[Apple's instructions](https://support.apple.com/102445). Normal customer
+distribution requires a Developer ID Application certificate and Apple
+notarization; replace the ad-hoc identity in the release configuration when those
+credentials are available. Windows publisher verification likewise requires an
+Authenticode certificate. The repository contains no signing credentials.
 
 ## Updating the app source
 

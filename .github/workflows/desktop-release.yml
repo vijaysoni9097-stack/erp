@@ -69,6 +69,7 @@ jobs:
           version=$(node -p 'require("./package.json").version')
           unzip -tq "release/pre-clinic-$version-mac-arm64.zip"
           file "release/mac-arm64/pre-clinic.app/Contents/MacOS/pre-clinic" | grep arm64
+          node scripts/verify-mac-package.mjs "release/pre-clinic-$version-mac-arm64.zip"
       - name: Verify frozen backend and desktop startup
         run: npm run test:frozen && npm run test:smoke
       - name: Verify Windows installer and installed startup

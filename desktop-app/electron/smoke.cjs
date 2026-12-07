@@ -15,8 +15,33 @@ async function until(window, expression, label) {
 async function run({ app, window, backend, launchBackend, getBackend, project }) {
   const output = process.env.ERP_DESKTOP_SMOKE_OUTPUT || (app.isPackaged ? path.join(os.tmpdir(), 'pharma-desktop-validation') : path.join(project, 'test-output'));
   fs.mkdirSync(output, { recursive: true });
+  const assertLegalNotice = async () => {
+    const notice = await window.webContents.executeJavaScript(`(async () => {
+      await document.fonts.ready;
+      const footers = document.querySelectorAll('.legal-notice');
+      const footer = footers[0];
+      if (!footer) return { count: 0 };
+      const style = getComputedStyle(footer);
+      const bounds = footer.getBoundingClientRect();
+      return { count: footers.length, text: footer.textContent, size: style.fontSize,
+        family: style.fontFamily, color: style.color, align: style.textAlign,
+        loaded: document.fonts.check('9px "Preclinic Legal Inter"'),
+        bottom: bounds.bottom, left: bounds.left, right: bounds.right,
+        viewport: innerHeight, width: innerWidth };
+    })()`);
+    assert.equal(notice.count, 1, 'one legal footer on each screen');
+    assert.equal(notice.text, 'Licensed software. Use requires a valid license. Unauthorized use, copying, or distribution, or unlawful handling of personal data, may result in legal action under applicable law. (c) EngineerSquare.');
+    assert.equal(notice.size, '9px');
+    assert.ok(notice.family.includes('Preclinic Legal Inter'));
+    assert.equal(notice.loaded, true, 'bundled Inter font loads offline');
+    assert.equal(notice.color, 'rgb(82, 96, 121)');
+    assert.equal(notice.align, 'center');
+    assert.ok(Math.abs(notice.bottom - notice.viewport) < 1, 'footer stays at the window bottom');
+    assert.ok(notice.left >= 0 && notice.right <= notice.width, 'footer fits the screen');
+  };
   const capture = async name => {
     await window.webContents.executeJavaScript(`document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))`);
+    await assertLegalNotice();
     fs.writeFileSync(path.join(output, name + '.png'), (await window.capturePage()).toPNG());
   };
   await until(window, `document.querySelector('#setup-phone') !== null`, 'initial setup');
@@ -70,6 +95,7 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
   for (const route of pages) {
     await window.loadURL(backend.origin + route);
     await until(window, `document.querySelector('.navbar-top') !== null && document.querySelector('main h1') !== null`, route);
+    await assertLegalNotice();
   }
   await until(window, `document.querySelector('#import-file') !== null`, 'migration importer');
   const importCsv = async (kind, content) => {
@@ -196,8 +222,23 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
   await login();
   await until(window, `document.querySelector('.dashboard-update')?.textContent.includes('Updated ')`, 'persistent dashboard data');
   await capture('05-persistent-dashboard');
+  auth = await backend.request('/api/v1/auth/login', { method: 'POST', body: { mobile: credentials.phone, password: credentials.password } });
+  const soon = new Date(); soon.setDate(soon.getDate() + 7);
+  const expiry = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`;
+  await backend.request('/api/v1/medicines', { method: 'POST', bearer: auth.access_token,
+    body: { name: 'Footer Expiry Test', sku: 'FOOTER-EXPIRY', batch_number: 'FOOTER-1', expiry_date: expiry,
+      purchase_price: '5.00', selling_price: '10.00', stock_quantity: 1 } });
+  await window.loadURL(backend.origin + '/dashboard');
+  await until(window, `document.querySelector('.expiry-ticker') !== null`, 'expiry ticker above legal notice');
+  await capture('12-expiry-ticker-legal-footer');
+  assert.ok(await window.webContents.executeJavaScript(`document.querySelector('.expiry-ticker').getBoundingClientRect().bottom <= document.querySelector('.legal-notice').getBoundingClientRect().top`), 'expiry ticker never overlaps the notice');
+  window.setMinimumSize(320, 480);
+  window.setContentSize(390, 844);
+  await until(window, `innerWidth === 390 && document.querySelector('.sidebar').getBoundingClientRect().right <= 0`, 'mobile sidebar transition');
+  await capture('11-mobile-legal-footer');
+  window.setContentSize(1440, 960);
   fs.writeFileSync(path.join(output, 'smoke-result.json'), JSON.stringify({ passed: true,
-    checks: ['first-run UI', 'login UI', 'superadmin dashboard', 'renderer isolation', 'bundled login image',
+    checks: ['HisabPro legal notice, bundled Inter font and bottom alignment across pages and mobile', 'first-run UI', 'login UI', 'superadmin dashboard', 'renderer isolation', 'bundled login image',
       'loopback API guard', 'billing and stock ledger', ...pages, 'supplier CSV preview and commit', 'sample CSV templates', 'opening stock import', 'opening cash import', 'name-only PO', 'offline reference library', 'database backup', 'GST-inclusive dispensing', 'supplier GSTIN', 'purchase discounts and free units', 'offline recovery on sign-in and Forgot password', 'native recovery cancellation', 'offline owner password reset through screen button', 'persistence after backend restart'],
     platform: process.platform, architecture: process.arch, version: app.getVersion() }, null, 2) + '\n');
   process.stdout.write(`Desktop smoke test passed. Screenshots and report: ${output}\n`);

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StandaloneLayout } from './src/components/LegalNotice';
 import { createRoot } from 'react-dom/client';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import './src/index.css';
@@ -23,7 +24,7 @@ function Setup() {
     } catch (failure) { setError(failure.message || 'Setup could not be completed. Please retry.'); }
     finally { setBusy(false); }
   }
-  return <main className="login-page" style={{ fontFamily: 'var(--sans)' }}>
+  return <StandaloneLayout><main className="login-page" style={{ fontFamily: 'var(--sans)' }}>
     <section className="login-showcase" aria-label="pre-clinic pharmacy">
       <div className="showcase-topline"><span className="showcase-mark"><i className="fa-solid fa-plus" /></span><span>pre-clinic</span></div>
       <div className="showcase-content"><p className="showcase-kicker">PHARMACY OPERATIONS</p><h1>Care starts<br />with clarity.</h1><p className="showcase-description">Your pharmacy workspace, ready for the day ahead.</p></div>
@@ -47,6 +48,6 @@ function Setup() {
         </fieldset>
       </form>
     </div></section>
-  </main>;
+  </main></StandaloneLayout>;
 }
 createRoot(document.getElementById('root')).render(<Setup />);

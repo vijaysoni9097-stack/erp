@@ -20,6 +20,7 @@ import Setting from './pages/Setting'
 import Login from './pages/Login'
 import Users from './pages/Users'
 import ExpiryTicker from './components/ExpiryTicker'
+import LegalNotice, { StandaloneLayout } from './components/LegalNotice'
 import { CurrencyProvider } from './contexts/CurrencyContext'
 import PasswordRecovery from './pages/PasswordRecovery'
 import 'bootstrap/dist/css/bootstrap.min.css'
@@ -105,22 +106,22 @@ function App() {
   }
 
   // Recovery links remain accessible even with an existing or unavailable session.
-  if (location.pathname === '/forgot-password') return <PasswordRecovery key="forgot" />
-  if (location.pathname === '/reset-password') return <PasswordRecovery key="reset" reset />
+  if (location.pathname === '/forgot-password') return <StandaloneLayout><PasswordRecovery key="forgot" /></StandaloneLayout>
+  if (location.pathname === '/reset-password') return <StandaloneLayout><PasswordRecovery key="reset" reset /></StandaloneLayout>
 
-  if (checking) return <main className="login-page"><p role="status">Checking your session…</p></main>
-  if (sessionError && !authenticated) return <main className="login-page"><section>
+  if (checking) return <StandaloneLayout><main className="login-page"><p role="status">Checking your session…</p></main></StandaloneLayout>
+  if (sessionError && !authenticated) return <StandaloneLayout><main className="login-page"><section>
     <p role="alert">{sessionError}</p>
     <button onClick={() => setRetry((value) => value + 1)}>Retry connection</button>
     <button onClick={() => { clearSession(); setSessionError('') }}>Back to sign in</button>
-  </section></main>
+  </section></main></StandaloneLayout>
 
   if (!authenticated) {
     return (
-      <Routes>
+      <StandaloneLayout><Routes>
         <Route path="/login" element={<Login onLogin={handleLogin} />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
+      </Routes></StandaloneLayout>
     )
   }
 
@@ -163,6 +164,7 @@ function App() {
         </main> 
       </div>
       <ExpiryTicker key={profile.id} profile={profile} />
+      <LegalNotice workspace />
     </div></CurrencyProvider>
   )
 }

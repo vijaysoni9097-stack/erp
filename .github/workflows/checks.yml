@@ -1,4 +1,4 @@
-name: Pharmacy ERP checks
+name: pre-clinic checks
 on:
   push:
     paths:
@@ -42,4 +42,4 @@ jobs:
       - run: pip install -r backend/requirements-hosting.txt
       - run: python scripts/run_backend_tests.py
       - name: Check API Docker image
-        run: docker build -t pharmacy-erp-api:ci backend
+        run: docker build -t pre-clinic-api:ci backend

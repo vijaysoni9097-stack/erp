@@ -39,3 +39,43 @@ test('backend startup accepts only a complete validated readiness signal', () =>
   for (const line of ['log text', '{}', JSON.stringify({ ...ready, port: 0 }),
     JSON.stringify({ ...ready, port: 999999 }), JSON.stringify({ ...ready, setup_required: undefined })]) assert.equal(readyMessage(line), null);
 });
+
+test('renamed desktop keeps installed data and licences while smoke runs stay isolated', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const os = require('node:os');
+  const vm = require('node:vm');
+  const filename = path.resolve(__dirname, '../electron/main.cjs');
+  const source = fs.readFileSync(filename, 'utf8');
+  const appData = path.join(os.tmpdir(), 'existing-app-data');
+  const temporary = path.join(os.tmpdir(), 'isolated-smoke-data');
+  for (const smoke of [false, true]) {
+    const paths = { appData };
+    const created = [];
+    let name;
+    const app = {
+      setName(value) { name = value; },
+      setPath(key, value) { paths[key] = value; },
+      getPath(key) { assert.ok(paths[key]); return paths[key]; },
+      requestSingleInstanceLock() { return false; },
+      quit() {}, on() {},
+    };
+    vm.runInNewContext(source, {
+      __dirname: path.dirname(filename),
+      process: { argv: smoke ? ['electron', '--smoke-test'] : ['electron'] },
+      require(module) {
+        if (module === 'electron') return { app };
+        if (module === 'node:fs') return {
+          mkdirSync(folder) { created.push(folder); },
+          mkdtempSync() { return temporary; },
+        };
+        if (module === './licensing.cjs') return {};
+        if (module === './runtime.cjs') return { deepLinkPath: () => null };
+        return require(module);
+      },
+    }, { filename });
+    assert.equal(name, 'pre-clinic');
+    assert.equal(paths.userData, smoke ? temporary : path.join(appData, 'PHARMA ERP'));
+    assert.deepEqual(created, smoke ? [] : [paths.userData]);
+  }
+});

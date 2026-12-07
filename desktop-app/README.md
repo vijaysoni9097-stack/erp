@@ -1,4 +1,4 @@
-# PHARMA ERP desktop
+# pre-clinic desktop
 
 The existing pharmacy web application, packaged as a Windows/macOS desktop application with its own SQLite database. The normal interface, routes, styling, billing, stock, suppliers, purchase orders, expiry alerts, employee accounts, settings, migration imports and customer credit workflows are retained. Features that are placeholders in the web application remain placeholders here.
 
@@ -8,7 +8,7 @@ All desktop source, tooling and generated artifacts live in this folder. The par
 
 Use the installer for your operating system and processor from `release/`:
 
-- macOS: open the `.dmg` and drag **PHARMA ERP** to Applications. Apple Silicon and Intel require their corresponding builds.
+- macOS: open the `.dmg` and drag **pre-clinic** to Applications. Apple Silicon and Intel require their corresponding builds.
 - Windows x64: run the `windows-x64-setup.exe` installer. A desktop shortcut and Start menu entry are created.
 
 On first launch, create the local superadmin with a mobile number and password.
@@ -78,14 +78,14 @@ The database is created automatically outside the application installation, so u
 | macOS | `~/Library/Application Support/PHARMA ERP/data/` |
 | Windows | `%APPDATA%\PHARMA ERP\data\` |
 
-The main file is `pharma-erp.sqlite3`. SQLite foreign keys and WAL are enabled. The desktop app binds the backend to loopback on a dynamically selected port, and supplies a per-launch access key from Electron's main process. A second native-only key protects database maintenance. The renderer has no Node or filesystem access. These controls isolate the local service; the SQLite file itself is not encrypted.
+The app keeps its original `PHARMA ERP` data folder, `pharma-erp.sqlite3` database, `com.pharmaerp.desktop` application ID, and `pharma-erp` licensing ID/password-reset scheme so existing installations retain their data and activation. The visible product name and new installer filenames use `pre-clinic`. SQLite foreign keys and WAL are enabled. The desktop app binds the backend to loopback on a dynamically selected port, and supplies a per-launch access key from Electron's main process. A second native-only key protects database maintenance. The renderer has no Node or filesystem access. These controls isolate the local service; the SQLite file itself is not encrypted.
 
 Use **File → Open Data Folder** to locate the database, integration configuration and `desktop.log`. On Windows the menu is hidden until you press **Alt**. The app allows one instance per OS user and closes its backend on exit; if the desktop process crashes, closing its private pipe also stops the backend.
 
 ## Backup and restore
 
 - **File → Back Up Database…** saves a consistent snapshot including committed WAL data. Use this rather than copying a live `.sqlite3` file.
-- **File → Restore Database…** validates a selected PHARMA ERP backup, asks before replacing local records, keeps a safety backup, stops the backend, restores the database and opens the login screen. The current database and its sidecar files are also retained in `data/recovery/`.
+- **File → Restore Database…** validates a selected pre-clinic backup, asks before replacing local records, keeps a safety backup, stops the backend, restores the database and opens the login screen. The current database and its sidecar files are also retained in `data/recovery/`.
 - Before the first launch each day, the backend saves an automatic snapshot before applying migrations. The latest seven automatic daily snapshots are kept in `data/backups/`. Manual and pre-restore safety backups are not rotated automatically.
 
 Finish billing and data entry before restoring. Backups contain all pharmacy records and should be stored with the same care as the live database. Restoring is a replacement operation, not a merge. A compatible desktop backup can be moved between Windows and macOS.
@@ -137,8 +137,8 @@ Installers, archives and `SHA256SUMS.txt` are written to `release/`. The frozen 
 The Windows build uses `../.github/workflows/build-windows.yml`. It runs on a
 Windows x64 GitHub runner for `build/windows-*` branches and supports manual runs
 when installed on the default branch. After regression, bundled-backend and
-Electron smoke tests pass, the run uploads a `PHARMA-ERP-VERSION-windows-x64`
-artifact containing `PHARMA-ERP-VERSION-windows-x64-setup.exe` and checksums.
+Electron smoke tests pass, the run uploads a `pre-clinic-VERSION-windows-x64`
+artifact containing `pre-clinic-VERSION-windows-x64-setup.exe` and checksums.
 Download the artifact from the run's **Artifacts** section and extract the ZIP
 to obtain the installer. End users do not need Node or Python.
 

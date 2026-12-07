@@ -1,4 +1,4 @@
-# Pharmacy ERP — frontend and backend
+# pre-clinic — frontend and backend
 
 The application now lives in one repository. The React UI and FastAPI API remain independently deployable services, backed by the same configured hosted PostgreSQL database.
 
@@ -78,7 +78,7 @@ Superadmins can use **Settings → Import Existing Data** to download CSV templa
 ## Build and deploy
 
 ```sh
-docker build -t pharmacy-erp-api backend
+docker build -t pre-clinic-api backend
 ```
 
 The Docker image requires a PostgreSQL URL at runtime; it no longer silently creates a SQLite deployment. It runs as a non-root user. Docker context `backend/` excludes private files by an allowlist.
@@ -93,7 +93,7 @@ Legacy `supabase/` SQL and root Python import tools are retained for reference/e
 
 ## Run from VS Code
 
-Open the repository root, install the recommended Python extensions, and configure the ignored `backend/.env` with your hosted PostgreSQL connection string. Then use **Terminal → Run Task → ERP: Run backend**, or **Run and Debug → ERP: Debug backend**. The backend uses `backend/.venv` and listens on `http://127.0.0.1:8000`; API docs are at `/docs`.
+Open the repository root, install the recommended Python extensions, and configure the ignored `backend/.env` with your hosted PostgreSQL connection string. Then use **Terminal → Run Task → pre-clinic: Run backend**, or **Run and Debug → pre-clinic: Debug backend**. The backend uses `backend/.venv` and listens on `http://127.0.0.1:8000`; API docs are at `/docs`.
 
 There is also a combined frontend/backend task and an isolated backend test task. The local frontend continues to call Render unless you explicitly set `frontend/.env.local` to `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1`. The backend launcher requires explicit database configuration and defaults to requiring PostgreSQL.
 

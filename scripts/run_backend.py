@@ -18,7 +18,7 @@ if not os.environ.get('DATABASE_URL'):
                 key, value = line.split('=', 1)
                 values[key.strip()] = value.strip().strip('\"').strip("'")
     if not values.get('DATABASE_URL'):
-        raise SystemExit('Set DATABASE_URL in backend/.env to your hosted PostgreSQL connection string, then run ERP: Run backend again. No database was opened.')
+        raise SystemExit('Set DATABASE_URL in backend/.env to your hosted PostgreSQL connection string, then run pre-clinic: Run backend again. No database was opened.')
 os.environ.setdefault('REQUIRE_POSTGRES', 'true')
 # Some IDE/shell environments use DEBUG=release for unrelated tooling.
 if os.environ.get('DEBUG', '').lower() not in {'', 'true', 'false', '1', '0', 'yes', 'no', 'on', 'off', 't', 'f', 'y', 'n'}:

@@ -1,8 +1,8 @@
 > The React application now lives in `frontend/`. See the [monorepo setup](../README.md) and [deployment guide](../docs/deployment.md) for current commands. The notes below describe the original UI.
 
-# ERP System - Purchase Orders UI
+# pre-clinic — Purchase Orders UI
 
-A modern, responsive Purchase Orders management interface built with React and Bootstrap 5. This is a frontend UI component of the ERP system designed to handle pharmaceutical purchase order management.
+A modern, responsive Purchase Orders management interface built with React and Bootstrap 5. This is a frontend UI component of pre-clinic designed to handle pharmaceutical purchase order management.
 
 ## 🎯 Features
 
@@ -309,7 +309,7 @@ git push origin main
 
 ## 📄 License
 
-This project is part of the ERP system. All rights reserved.
+This project is part of pre-clinic. All rights reserved.
 
 ## ✉️ Support
 

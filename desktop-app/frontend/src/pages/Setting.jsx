@@ -201,7 +201,7 @@ function renderSection(activeKey) {
             <div className="settings-row">
               <div className="field-group">
                 <label htmlFor="notification-email">Notification Email</label>
-                <input id="notification-email" type="email" defaultValue="pharmacist@preclinic.com" />
+                <input id="notification-email" type="email" defaultValue="pharmacist@example.com" />
               </div>
               <div className="field-group">
                 <label htmlFor="notification-sms">SMS Number</label>

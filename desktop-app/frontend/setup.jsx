@@ -24,10 +24,10 @@ function Setup() {
     finally { setBusy(false); }
   }
   return <main className="login-page" style={{ fontFamily: 'var(--sans)' }}>
-    <section className="login-showcase" aria-label="Preclinic pharmacy">
-      <div className="showcase-topline"><span className="showcase-mark"><i className="fa-solid fa-plus" /></span><span>PRECLINIC</span></div>
+    <section className="login-showcase" aria-label="pre-clinic pharmacy">
+      <div className="showcase-topline"><span className="showcase-mark"><i className="fa-solid fa-plus" /></span><span>pre-clinic</span></div>
       <div className="showcase-content"><p className="showcase-kicker">PHARMACY OPERATIONS</p><h1>Care starts<br />with clarity.</h1><p className="showcase-description">Your pharmacy workspace, ready for the day ahead.</p></div>
-      <div className="showcase-footer"><span><i className="fa-solid fa-shield-heart" /> Secure workspace</span><span>© 2026 Preclinic</span></div>
+      <div className="showcase-footer"><span><i className="fa-solid fa-shield-heart" /> Secure workspace</span><span>© 2026 pre-clinic</span></div>
     </section>
     <section className="login-form-side"><div className="login-form-wrap">
       <p className="login-eyebrow">DESKTOP SETUP</p><h2>Create your local account</h2>

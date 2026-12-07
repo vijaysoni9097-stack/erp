@@ -1,1 +1,1 @@
-"""Hospital Pharmacy ERP application package."""
+"""pre-clinic application package."""

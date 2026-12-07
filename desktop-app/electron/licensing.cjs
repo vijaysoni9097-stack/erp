@@ -41,7 +41,7 @@ function init(dir){
       accept((await send('activate',{code:body.code})).licenseJson);
     }else if(action==='refresh')await refresh();
     else if(action==='import'){
-      const selected=await dialog.showOpenDialog(licensingWindow,{title:'Import PharmaERP licence',filters:[{name:'Licence',extensions:['json']}],properties:['openFile']});
+      const selected=await dialog.showOpenDialog(licensingWindow,{title:'Import pre-clinic licence',filters:[{name:'Licence',extensions:['json']}],properties:['openFile']});
       if(!selected.canceled){if(fs.statSync(selected.filePaths[0]).size>32768)throw new Error('Choose a valid licence file.');accept(fs.readFileSync(selected.filePaths[0],'utf8'));}
     }else if(action==='continue'){if(!active())throw new Error('Activate this computer first.');licensingWindow.close();}
     else throw new Error('Unsupported licensing action.');
@@ -71,7 +71,7 @@ function view(){let p=null;try{if(state.license)p=verify(state.license);}catch{}
 async function refresh(){if(!state.registered)return;const response=await send('status');if(response.revocationJson){verify(response.revocationJson,'revocation');state.revocation=response.revocationJson;save();}if(response.licenseJson)accept(response.licenseJson);}
 function open(){
   if(licensingWindow){licensingWindow.focus();return;}
-  licensingWindow=new BrowserWindow({width:650,height:850,minWidth:550,minHeight:600,title:'PharmaERP · Activation & renewal',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'licensing-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,devTools:!app.isPackaged}});
+  licensingWindow=new BrowserWindow({width:650,height:850,minWidth:550,minHeight:600,title:'pre-clinic · Activation & renewal',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'licensing-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,devTools:!app.isPackaged}});
   licensingWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));licensingWindow.webContents.on('will-navigate',event=>event.preventDefault());
   licensingWindow.on('closed',()=>{licensingWindow=null;if(resolveGate)app.quit();});
   licensingWindow.loadFile(path.join(__dirname,'licensing.html'));

@@ -1,9 +1,9 @@
 {
-  "name": "pharma-erp-desktop",
+  "name": "pre-clinic-desktop",
   "version": "0.2.3",
   "private": true,
-  "description": "PHARMA ERP desktop application with the existing web interface and local SQLite storage",
-  "author": "PHARMA ERP",
+  "description": "pre-clinic desktop application with the existing web interface and local SQLite storage",
+  "author": "pre-clinic",
   "main": "electron/main.cjs",
   "engines": {
     "node": ">=22.12.0 <23"
@@ -29,7 +29,7 @@
   },
   "build": {
     "appId": "com.pharmaerp.desktop",
-    "productName": "PHARMA ERP",
+    "productName": "pre-clinic",
     "asar": true,
     "directories": {
       "output": "release",
@@ -44,7 +44,7 @@
     ],
     "protocols": [
       {
-        "name": "PHARMA ERP password recovery",
+        "name": "pre-clinic password recovery",
         "schemes": [
           "pharma-erp"
         ]
@@ -71,17 +71,17 @@
         "zip"
       ],
       "hardenedRuntime": true,
-      "artifactName": "PHARMA-ERP-${version}-mac-${arch}.${ext}"
+      "artifactName": "pre-clinic-${version}-mac-${arch}.${ext}"
     },
     "dmg": {
-      "title": "PHARMA ERP ${version}",
+      "title": "pre-clinic ${version}",
       "writeUpdateInfo": false
     },
     "win": {
       "target": [
         "nsis"
       ],
-      "artifactName": "PHARMA-ERP-${version}-windows-${arch}-setup.${ext}"
+      "artifactName": "pre-clinic-${version}-windows-${arch}-setup.${ext}"
     },
     "nsis": {
       "oneClick": false,

@@ -46,7 +46,7 @@ class Backend {
   }
 
   async start() {
-    if (!existsSync(this.command) || !existsSync(path.join(this.uiDir, 'index.html'))) throw new Error('Application files are missing. Run npm run build or reinstall PHARMA ERP.');
+    if (!existsSync(this.command) || !existsSync(path.join(this.uiDir, 'index.html'))) throw new Error('Application files are missing. Run npm run build or reinstall pre-clinic.');
     mkdirSync(this.dataDir, { recursive: true, mode: 0o700 });
     this.child = spawn(this.command, this.args, { cwd: this.dataDir, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     this.child.stdin.on('error', () => {});

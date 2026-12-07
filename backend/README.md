@@ -1,6 +1,6 @@
 > **Monorepo update:** The API now lives in `backend/` in the ERP repository. Start with the [root README](../README.md) and [deployment guide](../docs/deployment.md). The older development notes below include retired offline-sync behavior and historical paths; they are not current deployment instructions.
 
-# Hospital Pharmacy ERP API
+# pre-clinic API
 
 FastAPI backend for the pharmacy module: suppliers, medicines and stock ledger, patients/customers, prescriptions, sales, and dashboard metrics.
 

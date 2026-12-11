@@ -59,7 +59,7 @@ jobs:
           PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON: ${{ secrets.PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON }}
         run: node scripts/configure-google-drive-client.mjs
       - name: Require Google Drive OAuth client for customer publishing
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_downloads == true
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish_downloads == true)
         env:
           PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON: ${{ secrets.PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON }}
         run: node scripts/configure-google-drive-client.mjs --required
@@ -140,7 +140,7 @@ jobs:
   publish-downloads:
     name: Publish verified downloads to GitHub
     needs: paired
-    if: vars.DOWNLOADS_PUBLISH_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish_downloads == true && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_downloads == true))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

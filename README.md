@@ -85,7 +85,7 @@ The Docker image requires a PostgreSQL URL at runtime; it no longer silently cre
 
 Both Render services are defined in the root `render.yaml`, using the `main` branch of `vijaysoni9097-stack/erp`. API: root `backend`, Dockerfile `./Dockerfile`, context `.`. UI: root `frontend`, build `npm ci && npm run build`, publish `dist`. Build filters isolate frontend/backend deployments. Existing service URLs can stay unchanged.
 
-Desktop release builds also run from `main`. A normal push does not publish customer downloads; publishing requires manually dispatching **Verified desktop release** on `main` with `publish_downloads` enabled and `DOWNLOADS_PUBLISH_ENABLED=true`.
+Desktop release builds run from `main`. A successful build of the latest `main` commit automatically publishes customer downloads after both native packages and the matching pair pass verification. The publisher preserves immutable installer files and skips a commit if a newer `main` commit exists. Manual dispatch can also publish by enabling `publish_downloads`. Publishing requires the `PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON` Actions secret and the downloads publishing App credentials.
 
 **Changing files locally does not update existing Render service settings.** After committing/pushing, follow the [deployment and one-time cutover guide](docs/deployment.md) to repoint the existing API service from the old repository and set both root directories. Keep all existing Render environment secrets and the current database/schema. Do not create a replacement DB or delete an existing service.
 

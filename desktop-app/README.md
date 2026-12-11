@@ -150,10 +150,12 @@ npm run dist:win
 
 Installers, archives and `SHA256SUMS.txt` are written to `release/`. The frozen backend is under `build/backend/pharma-erp-api/` and the bundled frontend under `build/ui/`. The same app source is packaged for both systems; build Intel macOS on an Intel runner and Apple Silicon on an arm64 runner.
 
-For customer publishing, configure the repository Actions secret
+For automatic customer publishing, configure the repository Actions secret
 `PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON` with the Google OAuth **Desktop app**
-JSON. The manual publishing workflow refuses to publish if that secret is
-missing or invalid. Never commit the client JSON to the repository.
+JSON. A successful latest `main` build publishes after both platform builds and
+the matched release pair pass verification. Publishing also requires the
+downloads publishing App credentials. Never commit either credential to the
+repository. A manual workflow run can publish by enabling `publish_downloads`.
 
 The Windows build uses `../.github/workflows/build-windows.yml`. It runs on a
 Windows x64 GitHub runner for `build/windows-*` branches and supports manual runs

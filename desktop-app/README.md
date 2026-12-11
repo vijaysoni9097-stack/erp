@@ -18,6 +18,12 @@ used. There is no default password. Users created in **User Management** belong 
 this installation. Web accounts and cloud transactions do not automatically appear
 on this computer; use migration CSV templates to bring over shop records.
 
+## Version 0.2.6
+
+This release fixes Google Drive resumable uploads and keeps only one backup for
+each of the latest two successful backup days per computer. Daily backups still
+run while Preclinic is open and catch up the next time it starts.
+
 ## Version 0.2.5
 
 This release adds **Settings → Google Drive Backup** for desktop administrators.

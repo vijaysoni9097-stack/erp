@@ -1,6 +1,6 @@
 {
   "name": "pre-clinic-desktop",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "description": "pre-clinic desktop application with the existing web interface and local SQLite storage",
   "author": "pre-clinic",

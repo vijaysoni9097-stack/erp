@@ -9,6 +9,7 @@ const { promisify } = require('node:util');
 
 const scrypt = promisify(crypto.scrypt);
 const API = 'https://www.googleapis.com/drive/v3/files';
+const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
 const PRODUCT = 'preclinic-desktop';
 const FOLDER_NAME = 'Preclinic Backups';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -57,7 +58,11 @@ function afterUpload(files, backupSet) {
   const ownFiles = files
     .filter(file => file.backupSet === backupSet && isValidDate(file.date))
     .sort(compareFiles);
-  const keepDates = new Set(ownFiles.map(file => file.date).slice(0, 2));
+  const keepDates = new Set();
+  for (const file of ownFiles) {
+    keepDates.add(file.date);
+    if (keepDates.size === 2) break;
+  }
   const retained = new Set();
   const remove = [];
   for (const file of ownFiles) {
@@ -628,7 +633,7 @@ class GoogleDriveBackup {
       parents: [folderId],
       appProperties: { product: PRODUCT, backupSet, backupDate },
     };
-    const start = await this._request(`${API}?uploadType=resumable&fields=id,name,size,md5Checksum,appProperties,createdTime`, token, {
+    const start = await this._request(`${UPLOAD_API}?uploadType=resumable&fields=id,name,size,md5Checksum,appProperties,createdTime`, token, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

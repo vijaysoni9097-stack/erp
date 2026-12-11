@@ -15,6 +15,9 @@ dist-ssr
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/settings.json
 .idea
 .DS_Store
 *.suo
@@ -22,3 +25,31 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python cloud migration tooling
+__pycache__/
+*.py[cod]
+
+# Deployment secrets and local hosting metadata
+.env
+.env.*
+!.env.example
+.vercel/
+
+# Backend runtime artifacts and secrets (including nested folders)
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+backend/backups/
+backend/outputs/
+backend/.coverage
+!**/.env.example
+!**/.env.staging.example
+
+# Vite metadata
+.vite/

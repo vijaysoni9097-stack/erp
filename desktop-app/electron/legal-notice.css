@@ -1,0 +1,57 @@
+@font-face {
+  font-family: 'Preclinic Legal Inter';
+  src: url('./fonts/Inter-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.legal-notice {
+  flex-shrink: 0;
+  padding: 10px 20px;
+  background: #fff;
+  color: #526079;
+  font: 400 9px/normal 'Preclinic Legal Inter', sans-serif;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.legal-notice--workspace {
+  margin-left: 220px;
+  padding: 7px 24px;
+  background: #f5f7fa;
+}
+
+.standalone-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  overflow: hidden;
+  background: #fff;
+}
+
+.standalone-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.standalone-content > .login-page {
+  flex: 1;
+  min-height: 0;
+}
+
+.standalone-content .login-showcase,
+.standalone-content .login-form-side {
+  min-height: 0;
+}
+
+@media (max-width: 768px) {
+  .legal-notice--workspace { margin-left: 0; }
+}
+
+@media print {
+  .legal-notice { display: none; }
+}

@@ -70,7 +70,14 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
   await until(window, `document.querySelector('.dashboard-update')?.textContent.includes('Updated ')`, 'dashboard data');
   await capture('03-dashboard');
   assert.equal(await window.webContents.executeJavaScript(`typeof window.require`), 'undefined');
-  assert.deepEqual(await window.webContents.executeJavaScript(`Object.keys(window.pharmaDesktop)`), ['resetOwnerPassword']);
+  const nativeBridge = await window.webContents.executeJavaScript(`({
+    desktop: Object.keys(window.pharmaDesktop).sort(),
+    googleDrive: Object.keys(window.pharmaDesktop.googleDrive).sort(),
+  })`);
+  assert.deepEqual(nativeBridge, {
+    desktop: ['googleDrive', 'resetOwnerPassword'],
+    googleDrive: ['backupNow', 'connect', 'disconnect', 'list', 'restore', 'status'],
+  });
   const image = await window.webContents.executeJavaScript(`fetch('/assets/login-showcase.jpg').then(response => response.status)`);
   assert.equal(image, 200);
   assert.equal((await fetch(backend.origin + '/desktop/status')).status, 403);

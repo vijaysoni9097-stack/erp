@@ -54,6 +54,15 @@ jobs:
         run: npm run sync:web
       - name: Install locked desktop dependencies
         run: npm ci
+      - name: Configure Google Drive OAuth client for desktop packages
+        env:
+          PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON: ${{ secrets.PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON }}
+        run: node scripts/configure-google-drive-client.mjs
+      - name: Require Google Drive OAuth client for customer publishing
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_downloads == true
+        env:
+          PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON: ${{ secrets.PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON }}
+        run: node scripts/configure-google-drive-client.mjs --required
       - name: Set up native runtime and frontend
         run: ERP_DESKTOP_PYTHON="$(python -c 'import sys; print(sys.executable)')" npm run setup
       - name: Verify source and business workflows

@@ -160,6 +160,7 @@ function App() {
             <Route path="/settings/printer" element={<Setting profile={profile} onLogout={handleLogout} />} />
             <Route path="/settings/notifications" element={<Setting profile={profile} onLogout={handleLogout} />} />
             <Route path="/settings/security" element={<Setting profile={profile} onLogout={handleLogout} />} />
+            <Route path="/settings/google-drive-backup" element={<Setting profile={profile} onLogout={handleLogout} />} />
           </Routes> : <Navigate to={location.pathname === '/purchase-orders' ? `/orders${location.search}` : '/dispense'} replace />}
         </main> 
       </div>

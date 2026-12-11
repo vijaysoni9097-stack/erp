@@ -3,6 +3,7 @@ import CompanyRegistration from './CompanyRegistration';
 import EmployeeProfile from './EmployeeProfile';
 import ChangePassword from './ChangePassword';
 import DataImport from './DataImport';
+import GoogleDriveBackup from './GoogleDriveBackup';
 import { canImportData } from '../services/pageAccess';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import '../styles/Settings.css';
@@ -17,6 +18,7 @@ const settingsTabs = [
   { key: 'printer', label: 'Printer Settings', path: '/settings/printer', icon: 'fa-print' },
   { key: 'notifications', label: 'Notifications', path: '/settings/notifications', icon: 'fa-bell' },
   { key: 'security', label: 'Security', path: '/settings/security', icon: 'fa-shield-halved' },
+  { key: 'google-drive', label: 'Google Drive Backup', path: '/settings/google-drive-backup', icon: 'fa-cloud-arrow-up', restricted: true, desktopOnly: true },
 ];
 
 const renderToggleRow = (title, description, checked = true) => (
@@ -35,6 +37,7 @@ const renderToggleRow = (title, description, checked = true) => (
 function renderSection(activeKey) {
   switch (activeKey) {
     case 'import': return <DataImport />;
+    case 'google-drive': return <GoogleDriveBackup />;
     case 'company': return <CompanyRegistration />;
     case 'password':
       return <ChangePassword />;
@@ -266,7 +269,11 @@ function Setting({ onLogout, profile }) {
   const navigate = useNavigate();
 
   const normalizedPath = location.pathname.replace(/\/+$/, '');
-  const visibleTabs = settingsTabs.filter(tab => !tab.restricted || canImportData(profile?.role));
+  const isDesktop = Boolean(window.pharmaDesktop?.googleDrive);
+  const canManageDriveBackups = ['admin', 'superadmin'].includes(profile?.role);
+  const visibleTabs = settingsTabs.filter(tab =>
+    (!tab.restricted || (tab.key === 'google-drive' ? canManageDriveBackups : canImportData(profile?.role))) &&
+    (!tab.desktopOnly || isDesktop));
   const activeTab = visibleTabs.find((tab) => (tab.paths ? tab.paths.includes(normalizedPath) : tab.path === normalizedPath)) || visibleTabs[0];
 
   if (normalizedPath === '/settings/import' && !canImportData(profile?.role)) return <Navigate to="/settings/profile" replace />;

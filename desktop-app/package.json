@@ -1,6 +1,6 @@
 {
   "name": "pre-clinic-desktop",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "description": "pre-clinic desktop application with the existing web interface and local SQLite storage",
   "author": "pre-clinic",
@@ -62,6 +62,10 @@
       {
         "from": "build/desktop-guide.html",
         "to": "desktop-guide.html"
+      },
+      {
+        "from": "build/google-drive-client.json",
+        "to": "google-drive-client.json"
       }
     ],
     "mac": {

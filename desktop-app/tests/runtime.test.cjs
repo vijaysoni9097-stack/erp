@@ -70,6 +70,7 @@ test('renamed desktop keeps installed data and licences while smoke runs stay is
           mkdtempSync() { return temporary; },
         };
         if (module === './licensing.cjs') return {};
+        if (module === './google-drive-backup.cjs') return { GoogleDriveBackup: class {} };
         if (module === './runtime.cjs') return { deepLinkPath: () => null };
         return require(module);
       },

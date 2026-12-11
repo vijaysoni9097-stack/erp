@@ -18,6 +18,21 @@ used. There is no default password. Users created in **User Management** belong 
 this installation. Web accounts and cloud transactions do not automatically appear
 on this computer; use migration CSV templates to bring over shop records.
 
+## Version 0.2.5
+
+This release adds **Settings → Google Drive Backup** for desktop administrators.
+Connect a Google account, choose a recovery passphrase, and Preclinic encrypts a
+consistent local database snapshot before uploading it. The first backup runs
+when you connect; later backups run daily while the app is open and catch up the
+next time it starts. The latest two successful backup days are retained for each
+computer.
+
+The recovery passphrase is required to restore the encrypted backup and cannot
+be recovered if lost. Store it somewhere safe and separate from the computer.
+Restore asks for confirmation, validates the downloaded backup, and keeps a
+safety copy of the current database. Google Drive backups require an internet
+connection and a Desktop OAuth client configured in the release build.
+
 ## Version 0.2.3
 
 The sign-in and Forgot password screens now include **Offline owner password
@@ -87,6 +102,7 @@ Use **File → Open Data Folder** to locate the database, integration configurat
 - **File → Back Up Database…** saves a consistent snapshot including committed WAL data. Use this rather than copying a live `.sqlite3` file.
 - **File → Restore Database…** validates a selected pre-clinic backup, asks before replacing local records, keeps a safety backup, stops the backend, restores the database and opens the login screen. The current database and its sidecar files are also retained in `data/recovery/`.
 - Before the first launch each day, the backend saves an automatic snapshot before applying migrations. The latest seven automatic daily snapshots are kept in `data/backups/`. Manual and pre-restore safety backups are not rotated automatically.
+- **Settings → Google Drive Backup** uploads an encrypted snapshot after administrator setup. Use the same Google account and recovery passphrase to restore it on this or another computer.
 
 Finish billing and data entry before restoring. Backups contain all pharmacy records and should be stored with the same care as the live database. Restoring is a replacement operation, not a merge. A compatible desktop backup can be moved between Windows and macOS.
 
@@ -133,6 +149,11 @@ npm run dist:win
 ```
 
 Installers, archives and `SHA256SUMS.txt` are written to `release/`. The frozen backend is under `build/backend/pharma-erp-api/` and the bundled frontend under `build/ui/`. The same app source is packaged for both systems; build Intel macOS on an Intel runner and Apple Silicon on an arm64 runner.
+
+For customer publishing, configure the repository Actions secret
+`PRECLINIC_DESKTOP_GOOGLE_DRIVE_CLIENT_JSON` with the Google OAuth **Desktop app**
+JSON. The manual publishing workflow refuses to publish if that secret is
+missing or invalid. Never commit the client JSON to the repository.
 
 The Windows build uses `../.github/workflows/build-windows.yml`. It runs on a
 Windows x64 GitHub runner for `build/windows-*` branches and supports manual runs

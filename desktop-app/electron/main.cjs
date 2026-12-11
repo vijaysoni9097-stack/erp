@@ -1,10 +1,11 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, safeStorage, session, shell } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { Backend, deepLinkPath, isLocalUrl, isMainWindowRequest } = require('./runtime.cjs');
 
 const licensing = require('./licensing.cjs');
+const { GoogleDriveBackup } = require('./google-drive-backup.cjs');
 const project = path.resolve(__dirname, '..');
 const smoke = process.argv.includes('--smoke-test');
 const development = process.argv.includes('--development-backend');
@@ -17,7 +18,7 @@ else {
   app.setPath('userData', userData);
 }
 const dataDir = path.join(app.getPath('userData'), 'data');
-let backend, window, log, quitting = false, finishing = false, maintenance = false;
+let backend, window, log, googleDriveBackup, quitting = false, finishing = false, maintenance = false;
 let pendingLink = process.argv.map(deepLinkPath).find(Boolean);
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -79,6 +80,18 @@ async function start() {
   }
   if (!smoke || app.isPackaged) { licensing.init(dataDir); await licensing.ensure(); }
   await launchBackend();
+  googleDriveBackup = new GoogleDriveBackup({
+    dataDir,
+    storageDir: path.join(app.getPath('userData'), 'google-drive-backup'),
+    project,
+    resources: process.resourcesPath,
+    packaged: app.isPackaged,
+    safeStorage,
+    shell,
+    getBackend: () => backend,
+    log: message => log?.write(message),
+  });
+  googleDriveBackup.startSchedule();
   window = new BrowserWindow({ width: 1440, height: 960, minWidth: 900, minHeight: 650,
     icon: path.join(project, 'resources/icon.png'),
     title: 'pre-clinic', show: false, backgroundColor: '#f6f7fa', autoHideMenuBar: true,
@@ -96,11 +109,49 @@ async function start() {
     if (!isMainWindowRequest(event, window, backend.origin)) throw new Error('Native desktop action required');
     await guarded(resetLocalOwnerPassword)();
   });
+  ipcMain.handle('pharma:google-drive-status', async (event, accessToken) => {
+    await authorizeGoogleDrive(event, accessToken);
+    return googleDriveBackup.status();
+  });
+  ipcMain.handle('pharma:google-drive-connect', async (event, accessToken, passphrase) => {
+    await authorizeGoogleDrive(event, accessToken);
+    await googleDriveBackup.connect(passphrase);
+    await googleDriveBackup.runBackup(true);
+    return googleDriveBackup.status();
+  });
+  ipcMain.handle('pharma:google-drive-backup', async (event, accessToken) => {
+    await authorizeGoogleDrive(event, accessToken);
+    await googleDriveBackup.runBackup(true);
+    return googleDriveBackup.status();
+  });
+  ipcMain.handle('pharma:google-drive-list', async (event, accessToken) => {
+    await authorizeGoogleDrive(event, accessToken);
+    return googleDriveBackup.listBackups();
+  });
+  ipcMain.handle('pharma:google-drive-disconnect', async (event, accessToken) => {
+    await authorizeGoogleDrive(event, accessToken);
+    return googleDriveBackup.disconnect();
+  });
+  ipcMain.handle('pharma:google-drive-restore', async (event, accessToken, fileId, passphrase) => {
+    await authorizeGoogleDrive(event, accessToken);
+    return restoreGoogleDrive(fileId, passphrase);
+  });
   installMenu();
   await window.loadURL(backend.origin + (backend.setupRequired ? '/desktop/setup' : pendingLink || '/'));
   window.show();
   if (!smoke || app.isPackaged) licensing.watch(() => { app.relaunch(); app.exit(0); });
   if (smoke) await require('./smoke.cjs').run({ app, window, backend, launchBackend, getBackend: () => backend, project, dataDir });
+}
+
+async function authorizeGoogleDrive(event, accessToken) {
+  if (!isMainWindowRequest(event, window, backend.origin)) throw new Error('Native desktop action required');
+  if (typeof accessToken !== 'string' || !/^[A-Za-z0-9_-]{32,256}$/.test(accessToken)) {
+    throw new Error('Sign in again before managing Google Drive backups.');
+  }
+  const profile = await backend.request('/api/v1/auth/me', { bearer: accessToken });
+  if (!['admin', 'superadmin'].includes(profile.role)) {
+    throw new Error('Only an administrator can manage Google Drive backups.');
+  }
 }
 
 function guarded(action) {
@@ -167,30 +218,86 @@ function moveDatabaseAside(folder) {
 async function restoreDatabase() {
   const choice = await dialog.showOpenDialog(window, { title: 'Restore pre-clinic database', properties: ['openFile'], filters: [{ name: 'SQLite database', extensions: ['sqlite3', 'sqlite', 'db'] }] });
   if (choice.canceled) return;
+  await restoreFromPath(choice.filePaths[0]);
+}
+
+async function restoreGoogleDrive(fileId, passphrase) {
+  if (maintenance) throw new Error('Database maintenance is already running.');
+  const confirmation = await dialog.showMessageBox(window, {
+    type: 'warning',
+    title: 'Restore Google Drive backup',
+    message: 'Replace this computer’s pharmacy data with the selected Google Drive backup?',
+    detail: 'Finish any billing or data entry first. The app will restart its local service. A safety backup of the current data is kept automatically.',
+    buttons: ['Cancel', 'Restore Database'],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (confirmation.response !== 1) return { cancelled: true };
+
+  maintenance = true;
+  googleDriveBackup.pauseSchedule();
+  let restoredPath = '';
+  try {
+    if (googleDriveBackup.running) await googleDriveBackup.running;
+    restoredPath = await googleDriveBackup.downloadAndDecrypt(fileId, passphrase);
+    return await applyDatabaseRestore(restoredPath);
+  } finally {
+    try {
+      if (restoredPath) fs.rmSync(restoredPath, { force: true });
+    } finally {
+      googleDriveBackup.resumeSchedule();
+      maintenance = false;
+    }
+  }
+}
+
+async function restoreFromPath(sourcePath) {
+  if (maintenance) throw new Error('Database maintenance is already running.');
   const confirm = await dialog.showMessageBox(window, { type: 'warning', title: 'Restore database',
     message: 'Replace this computer’s pharmacy data with the selected backup?',
     detail: 'Finish any billing or data entry first. The app will restart its local service. A safety backup of the current data is kept automatically.',
     buttons: ['Cancel', 'Restore Database'], defaultId: 0, cancelId: 0 });
-  if (confirm.response !== 1) return;
-  const prepared = await backend.request('/desktop/control/prepare-restore', { method: 'POST', control: true, body: { path: choice.filePaths[0] } });
-  const recovery = path.join(dataDir, 'recovery', String(Date.now()));
-  window.hide();
-  await backend.stop();
+  if (confirm.response !== 1) return { cancelled: true };
+
+  maintenance = true;
+  googleDriveBackup.pauseSchedule();
   try {
-    moveDatabaseAside(recovery);
-    fs.copyFileSync(prepared.staged, path.join(dataDir, 'pharma-erp.sqlite3'));
-    fs.chmodSync(path.join(dataDir, 'pharma-erp.sqlite3'), 0o600);
-    await launchBackend();
-    await window.webContents.session.clearStorageData();
-    await window.loadURL(backend.origin + (backend.setupRequired ? '/desktop/setup' : '/login'));
-  } catch (error) {
+    return await applyDatabaseRestore(sourcePath);
+  } finally {
+    googleDriveBackup.resumeSchedule();
+    maintenance = false;
+  }
+}
+
+async function applyDatabaseRestore(sourcePath) {
+  let prepared;
+  let hidden = false;
+  try {
+    prepared = await backend.request('/desktop/control/prepare-restore', { method: 'POST', control: true, body: { path: sourcePath } });
+    const recovery = path.join(dataDir, 'recovery', String(Date.now()));
+    window.hide();
+    hidden = true;
     await backend.stop();
-    moveDatabaseAside(path.join(recovery, 'failed-restore'));
-    fs.copyFileSync(prepared.safety, path.join(dataDir, 'pharma-erp.sqlite3'));
-    await launchBackend();
-    await window.loadURL(backend.origin + '/login');
-    throw new Error(`Restore failed; the previous database was recovered. ${error.message}`);
-  } finally { window.show(); }
+    try {
+      moveDatabaseAside(recovery);
+      fs.copyFileSync(prepared.staged, path.join(dataDir, 'pharma-erp.sqlite3'));
+      fs.chmodSync(path.join(dataDir, 'pharma-erp.sqlite3'), 0o600);
+      await launchBackend();
+      await window.webContents.session.clearStorageData();
+      await window.loadURL(backend.origin + (backend.setupRequired ? '/desktop/setup' : '/login'));
+    } catch (error) {
+      await backend.stop();
+      moveDatabaseAside(path.join(recovery, 'failed-restore'));
+      fs.copyFileSync(prepared.safety, path.join(dataDir, 'pharma-erp.sqlite3'));
+      await launchBackend();
+      await window.loadURL(backend.origin + '/login');
+      throw new Error(`Restore failed; the previous database was recovered. ${error.message}`);
+    }
+    return { restored: true };
+  } finally {
+    if (prepared?.staged) fs.rmSync(prepared.staged, { force: true });
+    if (hidden && window && !window.isDestroyed()) window.show();
+  }
 }
 
 async function fatal(error) {
@@ -206,6 +313,7 @@ app.on('before-quit', event => {
   event.preventDefault();
   if (quitting) return;
   quitting = true;
+  googleDriveBackup?.stopSchedule();
   (async () => {
     await backend?.stop();
     if (log) await new Promise(resolve => log.end(resolve));

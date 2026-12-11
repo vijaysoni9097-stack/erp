@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { root, requirePython, run, npm } from './common.mjs';
@@ -7,6 +7,9 @@ if (!existsSync(path.join(root, 'frontend/public/assets/login-showcase.jpg'))) t
 npm(['run', 'build', '--prefix', 'frontend']);
 const guide = readFileSync(path.join(root, 'README.md'), 'utf8').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 writeFileSync(path.join(root, 'build/desktop-guide.html'), '<!doctype html><html lang="en"><meta charset="utf-8"><title>pre-clinic Desktop Guide</title><style>body{font:15px/1.6 system-ui,sans-serif;max-width:1000px;margin:40px auto;padding:0 24px;color:#1d2738}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>pre-clinic Desktop Guide</h1><pre>' + guide + '</pre></html>');
+const driveClient = path.join(root, 'build/google-drive-client.json');
+if (!existsSync(driveClient)) cpSync(path.join(root, 'resources/google-drive-client.example.json'), driveClient);
+chmodSync(driveClient, 0o600);
 for (const filename of readdirSync(path.join(root, 'build/ui/assets'))) {
   if (/\.(js|css)$/.test(filename)) {
     const content = readFileSync(path.join(root, 'build/ui/assets', filename), 'utf8');

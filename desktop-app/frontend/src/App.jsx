@@ -23,6 +23,7 @@ import ExpiryTicker from './components/ExpiryTicker'
 import LegalNotice, { StandaloneLayout } from './components/LegalNotice'
 import { CurrencyProvider } from './contexts/CurrencyContext'
 import PasswordRecovery from './pages/PasswordRecovery'
+import Offers from './pages/Offers'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import '@fortawesome/fontawesome-free/css/all.min.css'
 import './App.css'
@@ -149,6 +150,7 @@ function App() {
             <Route path="/transfers" element={<Transfers />} />
             <Route path="/machines" element={<Machines />} />
             <Route path="/messages" element={<Messages />} />
+            <Route path="/offers" element={<Offers />} />
             <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
             <Route path="/settings/import" element={<Setting profile={profile} onLogout={handleLogout} />} />
             <Route path="/settings/company" element={<Setting profile={profile} onLogout={handleLogout} />} />

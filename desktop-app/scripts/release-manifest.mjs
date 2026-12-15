@@ -8,7 +8,28 @@ const sourceCommit=process.env.GITHUB_SHA;
 if(!/^[a-f0-9]{40}$/.test(sourceCommit||''))throw Error('A committed source identity is required.');
 function digest(file){return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');}
 const mode=process.argv[2];
-if(mode==='combine'){
+async function pruneArtifacts(){
+ const repository=process.env.GITHUB_REPOSITORY,token=process.env.GITHUB_TOKEN,runId=process.env.GITHUB_RUN_ID,ref=process.env.GITHUB_REF;
+ if(!repository||!token||!/^\d+$/.test(runId||'')||ref!=='refs/heads/main')throw Error('Artifact cleanup requires a token and a main-branch workflow run.');
+ const api='https://api.github.com/repos/'+repository;
+ async function request(url,options={}){const response=await fetch(url,{...options,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28',...(options.headers||{})}});if(!response.ok)throw Error('GitHub API '+response.status+' for '+url+': '+await response.text());return response.status===204?null:response.json();}
+ const current=await request(api+'/actions/runs/'+runId);
+ const artifacts=[];for(let page=1;;page++){const result=await request(api+'/actions/artifacts?per_page=100&page='+page);artifacts.push(...result.artifacts);if(artifacts.length>=result.total_count||result.artifacts.length===0)break;}
+ const appNames=new Set(['PharmaERP-desktop-release','pharma-erp-windows-x64','pharma-erp-macos-arm64']);
+ const matching=artifacts.filter(a=>appNames.has(a.name)&&!a.expired);
+ if(!matching.some(a=>a.name==='PharmaERP-desktop-release'&&String(a.workflow_run?.id)===String(runId)))throw Error('Current verified release artifact is missing; preserving existing artifacts.');
+ const runs=new Map([[String(runId),current]]);
+ for(const artifact of matching){const id=String(artifact.workflow_run?.id||'');if(id&&!runs.has(id))runs.set(id,await request(api+'/actions/runs/'+id));}
+ for(const artifact of matching){
+  if(artifact.name==='PharmaERP-desktop-release'&&String(artifact.workflow_run?.id)===String(runId))continue;
+  const owner=runs.get(String(artifact.workflow_run?.id||''));
+  if(!owner||owner.workflow_id!==current.workflow_id||Date.parse(owner.created_at)>Date.parse(current.created_at))continue;
+  if(String(owner.id)!==String(runId)&&owner.status!=='completed')continue;
+  await request(api+'/actions/artifacts/'+artifact.id,{method:'DELETE'});
+  console.log('Deleted older '+artifact.name+' artifact '+artifact.id+' from run '+owner.id);
+ }
+}
+if(mode==='prune'){await pruneArtifacts();}else if(mode==='combine'){
  const incoming=path.resolve(process.argv[3]),output=path.resolve(process.argv[4]);
  const files=[];
  fs.mkdirSync(output,{recursive:true});

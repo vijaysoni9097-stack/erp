@@ -119,6 +119,9 @@ jobs:
     name: Verify matching Windows and Mac release
     needs: native
     runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -136,6 +139,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+      - name: Remove older Pre-clinic artifacts after verified pair is saved
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node desktop-app/scripts/release-manifest.mjs prune
 
   publish-downloads:
     name: Publish verified downloads to GitHub

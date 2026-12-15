@@ -24,7 +24,11 @@ export default function Offers() {
       setLoading(false)
     }
   }, [])
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    void refresh()
+    const intervalId = window.setInterval(() => void refresh(), 5 * 60 * 1000)
+    return () => window.clearInterval(intervalId)
+  }, [refresh])
 
   return <section className="offers-page">
     <header className="offers-heading">

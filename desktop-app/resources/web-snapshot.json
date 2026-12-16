@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-01T03:44:05.629Z",
+  "syncedAt": "2026-12-16T18:24:26.982Z",
   "source": "../frontend and ../backend",
   "changes": [
     "API uses same-origin /api/v1 at build time",

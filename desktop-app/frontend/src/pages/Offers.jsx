@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { loadProductOffers, productOfferHref } from '../services/productOffers'
+import { loadProductOffers, productOfferHref, readCachedProductOffers } from '../services/productOffers'
 import '../styles/ProductOffers.css'
 
 export default function Offers() {
-  const [offers, setOffers] = useState([])
+  const [offers, setOffers] = useState(() => readCachedProductOffers())
   const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')

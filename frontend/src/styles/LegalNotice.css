@@ -16,6 +16,21 @@
   overflow-wrap: break-word;
 }
 
+.legal-notice-offer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  margin: 0 auto 5px;
+  color: #27334a;
+  font: 500 12px/1.4 system-ui, sans-serif;
+}
+
+.legal-notice-offer strong { color: #3448bd; }
+.legal-notice-offer span { max-width: 720px; }
+.legal-notice-offer a { color: #3448bd; font-weight: 700; white-space: nowrap; }
+.legal-notice-offer-status { color: #667286; }
+
 .legal-notice--workspace {
   margin-left: 220px;
   padding: 7px 24px;
@@ -50,6 +65,7 @@
 
 @media (max-width: 768px) {
   .legal-notice--workspace { margin-left: 0; }
+  .legal-notice-offer { flex-wrap: wrap; }
 }
 
 @media print {

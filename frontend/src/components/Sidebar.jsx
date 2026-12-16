@@ -12,6 +12,7 @@ const navigation = [
   { label: "Inventory", icon: "fa-boxes-stacked", children: [["Stock Management", "/stock-management"], ["Expiry Alerts", "/expiry-alerts"], ["Suppliers", "/suppliers"], ["Purchase Orders", "/purchase-orders"], ["Transfers", "/transfers"]] },
   { label: "Orders", path: "/orders", icon: "fa-cart-shopping" },
   { label: "Messages", path: "/messages", icon: "fa-message", unavailable: true },
+  { label: "Offers & updates", path: "/offers", icon: "fa-gift" },
   { label: "User Management", path: "/users", icon: "fa-users-gear", superadminOnly: true },
   { label: "Settings", path: "/settings", icon: "fa-gear" },
 ];

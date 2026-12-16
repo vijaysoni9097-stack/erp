@@ -1,12 +1,12 @@
 import '../styles/LegalNotice.css';
 import { useEffect, useState } from 'react';
-import { loadProductOffers, productOfferHref } from '../services/productOffers';
+import { loadProductOffers, productOfferHref, readCachedProductOffers } from '../services/productOffers';
 
 export const LEGAL_NOTICE = 'Licensed software. Use requires a valid license. Unauthorized use, copying, or distribution, or unlawful handling of personal data, may result in legal action under applicable law. (c) EngineerSquare.';
 
 export default function LegalNotice({ workspace = false }) {
-  const [offer, setOffer] = useState(null);
-  const [offerStatus, setOfferStatus] = useState('Loading offers…');
+  const [offer, setOffer] = useState(() => workspace ? readCachedProductOffers()[0] || null : null);
+  const [offerStatus, setOfferStatus] = useState(() => workspace && !readCachedProductOffers().length ? 'Loading offers…' : '');
 
   useEffect(() => {
     if (!workspace) return undefined;

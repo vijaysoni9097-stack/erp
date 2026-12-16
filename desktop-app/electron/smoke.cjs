@@ -75,7 +75,7 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
     googleDrive: Object.keys(window.pharmaDesktop.googleDrive).sort(),
   })`);
   assert.deepEqual(nativeBridge, {
-    desktop: ['googleDrive', 'resetOwnerPassword'],
+    desktop: ['googleDrive', 'offers', 'resetOwnerPassword'],
     googleDrive: ['backupNow', 'connect', 'disconnect', 'list', 'restore', 'status'],
   });
   const image = await window.webContents.executeJavaScript(`fetch('/assets/login-showcase.jpg').then(response => response.status)`);

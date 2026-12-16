@@ -9,6 +9,7 @@ import '../styles/TodaySales.css';
 const paymentLabel = method => ({ cash: 'Cash', upi: 'UPI', card: 'Card', bank_transfer: 'Bank transfer' }[method] || method || 'Not recorded');
 const invoiceNumber = invoiceLabel;
 const timeLabel = invoice => saleDate(invoice.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+const shiftDay = (value, amount) => { const date = new Date(`${value}T12:00:00`); date.setDate(date.getDate() + amount); return dayKey(date); };
 
 export default function TodaySales({ medicines, refreshKey }) {
   const { formatMoney: money } = useCurrency();
@@ -24,10 +25,9 @@ export default function TodaySales({ medicines, refreshKey }) {
   const returnToInvoice = useRef(null);
 
   useEffect(() => {
-    const refresh = () => { setDay(dayKey()); setRevision(value => value + 1); };
-    const timer = window.setInterval(() => setDay(dayKey()), 30000);
+    const refresh = () => setRevision(value => value + 1);
     window.addEventListener('focus', refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+    return () => window.removeEventListener('focus', refresh);
   }, []);
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export default function TodaySales({ medicines, refreshKey }) {
   const catalog = useMemo(() => new Map(medicines.map(medicine => [medicine.id, medicine])), [medicines]);
   const invoice = summary.invoices.find(sale => sale.id === selected);
   const collected = sale => hasCollection(sale) ? money(sale.payment.amount) : 'Not recorded';
-  const refresh = () => { setDay(dayKey()); setRevision(value => value + 1); };
+  const refresh = () => setRevision(value => value + 1);
   function openInvoices() { setSelected(null); dialog.current.showModal(); }
   function backToInvoices() { returnToInvoice.current = selected; setSelected(null); }
 
@@ -70,8 +70,14 @@ export default function TodaySales({ medicines, refreshKey }) {
     </button>
     <dialog id="today-sales-dialog" ref={dialog} className="today-sales-dialog" aria-labelledby="today-sales-title">
       <header className="today-sales-header"><div><p className="today-sales-eyebrow">{new Date(`${day}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })} · Completed sales</p><h2 id="today-sales-title" ref={detailTitle} tabIndex={-1}>{invoice ? invoiceNumber(invoice) : 'Today’s invoices'}</h2></div><button type="button" className="today-sales-close" aria-label="Close sales summary" onClick={() => dialog.current.close()}><i className="fa-solid fa-xmark" aria-hidden="true" /></button></header>
+      {!invoice && <div className="today-sales-date-nav" aria-label="Choose invoice date">
+        <button type="button" aria-label="Previous day" onClick={() => { setSelected(null); setDay(value => shiftDay(value, -1)); }}><i className="fa-solid fa-chevron-left" aria-hidden="true" /></button>
+        <label><span className="visually-hidden">Invoice date</span><input type="date" value={day} max={dayKey()} onChange={event => { if (event.target.value) { setSelected(null); setDay(event.target.value); } }} /></label>
+        <button type="button" aria-label="Next day" disabled={day >= dayKey()} onClick={() => { setSelected(null); setDay(value => shiftDay(value, 1)); }}><i className="fa-solid fa-chevron-right" aria-hidden="true" /></button>
+        {day !== dayKey() && <button type="button" className="today-sales-date-today" onClick={() => { setSelected(null); setDay(dayKey()); }}>Today</button>}
+      </div>}
       {loading ? <p className="today-sales-state" role="status">Loading today’s invoices…</p> : error ? <div className="today-sales-state" role="alert"><p>{error}</p><button type="button" onClick={refresh}>Retry</button></div> : invoice ? <>
-        <button type="button" className="today-sales-back" onClick={backToInvoices}><i className="fa-solid fa-arrow-left" aria-hidden="true" /> All of today’s invoices</button>
+        <button type="button" className="today-sales-back" onClick={backToInvoices}><i className="fa-solid fa-arrow-left" aria-hidden="true" /> All invoices for {new Date(`${day}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</button>
         <button type="button" className="today-sales-refresh" onClick={() => printInvoice(invoice, medicines, money)}><i className="fa-solid fa-print" aria-hidden="true" /> Print / Save PDF</button>
         <p className="today-sales-note">No printer available? Choose “Save as PDF” in the print dialog to save this invoice.</p>
         <div className="today-sales-invoice-meta"><span>Company: <strong>{invoice.company?.company_name || 'Not recorded'}</strong></span><span>Customer: <strong>{invoice.patient_name || 'Not recorded'}</strong></span><span>Mobile: <strong>{invoice.customer_mobile || 'Not recorded'}</strong></span><span>Prescribed by: <strong>{invoice.prescribed_by || 'Not recorded'}</strong></span><span>Time: <strong>{timeLabel(invoice)}</strong></span><span>Payment: <strong>{paymentLabel(invoice.payment?.method)}</strong></span><span>Status: <strong>Completed</strong></span><span>Pharmacy GSTIN: <strong>{invoice.company?.gstin || 'Not recorded'}</strong></span></div>
@@ -83,7 +89,7 @@ export default function TodaySales({ medicines, refreshKey }) {
         {!hasCollection(invoice) && <p className="today-sales-note">This invoice has no saved payment record. Its total is not counted as confirmed collection.</p>}
       </> : <>
         <div className="today-sales-overview"><div><span>Total sold</span><strong>{money(summary.total)}</strong></div><div><span>Recorded collection</span><strong>{money(summary.collected)}</strong></div><button type="button" className="today-sales-refresh" onClick={refresh}><i className="fa-solid fa-rotate" aria-hidden="true" /> Refresh</button></div>
-        {!summary.invoices.length ? <p className="today-sales-state">No completed invoices today. New sales will appear here after checkout.</p> : <div className="today-sales-table-wrap"><table className="today-sales-table"><caption className="visually-hidden">Today’s invoice-wise collections</caption><thead><tr><th scope="col">Invoice</th><th scope="col">Time</th><th scope="col">Payment</th><th scope="col" className="today-sales-number">Bill total</th><th scope="col" className="today-sales-number">Collected</th></tr></thead><tbody>{summary.invoices.map(sale => <tr key={sale.id}><td><button type="button" className="today-sales-invoice-link" ref={node => { if (node) invoiceButtons.current.set(sale.id, node); else invoiceButtons.current.delete(sale.id); }} onClick={() => setSelected(sale.id)} aria-label={`View invoice ${invoiceNumber(sale)}`}>{invoiceNumber(sale)} <i className="fa-solid fa-chevron-right" aria-hidden="true" /></button></td><td>{timeLabel(sale)}</td><td>{paymentLabel(sale.payment?.method)}</td><td className="today-sales-number">{money(sale.total_amount)}</td><td className="today-sales-number"><strong>{collected(sale)}</strong></td></tr>)}</tbody></table></div>}
+        {!summary.invoices.length ? <p className="today-sales-state">No completed invoices on this date.</p> : <div className="today-sales-table-wrap"><table className="today-sales-table"><caption className="visually-hidden">Invoices for {new Date(`${day}T12:00:00`).toLocaleDateString('en-IN')}</caption><thead><tr><th scope="col">Invoice</th><th scope="col">Time</th><th scope="col">Payment</th><th scope="col" className="today-sales-number">Bill total</th><th scope="col" className="today-sales-number">Collected</th></tr></thead><tbody>{summary.invoices.map(sale => <tr key={sale.id}><td><button type="button" className="today-sales-invoice-link" ref={node => { if (node) invoiceButtons.current.set(sale.id, node); else invoiceButtons.current.delete(sale.id); }} onClick={() => setSelected(sale.id)} aria-label={`View invoice ${invoiceNumber(sale)}`}>{invoiceNumber(sale)} <i className="fa-solid fa-chevron-right" aria-hidden="true" /></button></td><td>{timeLabel(sale)}</td><td>{paymentLabel(sale.payment?.method)}</td><td className="today-sales-number">{money(sale.total_amount)}</td><td className="today-sales-number"><strong>{collected(sale)}</strong></td></tr>)}</tbody></table></div>}
         {summary.unrecorded > 0 && <p className="today-sales-note">{summary.unrecorded} {summary.unrecorded === 1 ? 'invoice has' : 'invoices have'} no saved payment record. Recorded collection excludes these invoices.</p>}
       </>}
     </dialog>

@@ -51,7 +51,7 @@ jobs:
       - name: Upload Windows installer and checksums
         uses: actions/upload-artifact@v4
         with:
-          name: pre-clinic-${{ steps.version.outputs.version }}-windows-x64
+          name: Pre-clinic-${{ steps.version.outputs.version }}-windows-x64
           path: |
             desktop-app/release/*.exe
             desktop-app/release/SHA256SUMS.txt

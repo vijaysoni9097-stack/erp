@@ -1,9 +1,9 @@
 {
   "name": "pre-clinic-desktop",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "private": true,
-  "description": "pre-clinic desktop application with the existing web interface and local SQLite storage",
-  "author": "pre-clinic",
+  "description": "Pre-clinic desktop application with the existing web interface and local SQLite storage",
+  "author": "Pre-clinic",
   "main": "electron/main.cjs",
   "engines": {
     "node": ">=22.12.0 <23"
@@ -29,7 +29,8 @@
   },
   "build": {
     "appId": "com.pharmaerp.desktop",
-    "productName": "pre-clinic",
+    "productName": "Pre-clinic",
+    "executableName": "pre-clinic",
     "asar": true,
     "directories": {
       "output": "release",
@@ -44,7 +45,7 @@
     ],
     "protocols": [
       {
-        "name": "pre-clinic password recovery",
+        "name": "Pre-clinic password recovery",
         "schemes": [
           "pharma-erp"
         ]
@@ -75,20 +76,20 @@
         "zip"
       ],
       "hardenedRuntime": true,
-      "artifactName": "pre-clinic-${version}-mac-${arch}.${ext}",
+      "artifactName": "Pre-clinic-${version}-mac-${arch}.${ext}",
       "identity": "-",
       "entitlements": "resources/entitlements.mac.plist",
       "entitlementsInherit": "resources/entitlements.mac.plist"
     },
     "dmg": {
-      "title": "pre-clinic ${version}",
+      "title": "Pre-clinic ${version}",
       "writeUpdateInfo": false
     },
     "win": {
       "target": [
         "nsis"
       ],
-      "artifactName": "pre-clinic-${version}-windows-${arch}-setup.${ext}"
+      "artifactName": "Pre-clinic-${version}-windows-${arch}-setup.${ext}"
     },
     "nsis": {
       "oneClick": false,

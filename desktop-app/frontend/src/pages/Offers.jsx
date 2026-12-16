@@ -32,7 +32,7 @@ export default function Offers() {
 
   return <section className="offers-page">
     <header className="offers-heading">
-      <div><p className="offers-eyebrow">PRE-CLINIC · ENGINEER SQUARE</p><h1>Offers & updates</h1>
+      <div><p className="offers-eyebrow">Pre-clinic · Engineer Square</p><h1>Offers & updates</h1>
         <p>Announcements from Engineer Square for Pre-clinic users.</p></div>
       <button type="button" className="offers-refresh" onClick={() => void refresh()} disabled={loading}>{loading ? 'Checking…' : 'Refresh offers'}</button>
     </header>

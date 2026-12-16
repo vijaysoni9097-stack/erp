@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { isExpiringSoon } from '../services/expiry';
 import { isZeroStock, isLowStock, summarizeStock, isSellable } from '../services/stockSummary';
 import { api } from '../services/api';
@@ -8,6 +9,8 @@ const PAGE_SIZE = 50;
 const dateLabel = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString() : '—';
 
 function Medicines() {
+  const [searchParams] = useSearchParams();
+  const requestedFilter = searchParams.get('filter');
   const [editing, setEditing] = useState(null);
   const editDialog = useRef(null);
   useEffect(() => {
@@ -31,8 +34,13 @@ function Medicines() {
   const [supplierError, setSupplierError] = useState(false);
   const [reload, setReload] = useState(0);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState(() => ['low', 'zero', 'expiring'].includes(requestedFilter) ? requestedFilter : 'all');
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setFilter(['low', 'zero', 'expiring'].includes(requestedFilter) ? requestedFilter : 'all');
+    setPage(1);
+  }, [requestedFilter]);
 
   useEffect(() => {
     const controller = new AbortController();

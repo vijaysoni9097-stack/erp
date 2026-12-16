@@ -160,7 +160,7 @@ function Messages() {
 
       <footer className="footer">
         <div className="footer-left">
-          <span>© 2025 pre-clinic</span>
+          <span>© 2025 Pre-clinic</span>
           <a href="#">Privacy</a>
           <a href="#">Terms</a>
         </div>

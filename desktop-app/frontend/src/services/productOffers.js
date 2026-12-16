@@ -45,16 +45,21 @@ export function cacheProductOffers(items, storage = globalThis.localStorage) {
 
 export async function loadProductOffers(fetcher = fetch, storage = globalThis.localStorage, now = new Date()) {
   try {
-    const url = new URL(OFFERS_URL)
-    url.searchParams.set('product', PRODUCT_ID)
-    const response = await fetcher(url, {
-      method: 'GET',
-      cache: 'no-store',
-      credentials: 'omit',
-      signal: AbortSignal.timeout(8000),
-    })
-    if (!response.ok) throw new Error('Offers service is unavailable.')
-    const body = await response.json()
+    let body
+    if (globalThis.pharmaDesktop?.offers?.load && fetcher === fetch) {
+      body = await globalThis.pharmaDesktop.offers.load()
+    } else {
+      const url = new URL(OFFERS_URL)
+      url.searchParams.set('product', PRODUCT_ID)
+      const response = await fetcher(url, {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'omit',
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!response.ok) throw new Error('Offers service is unavailable.')
+      body = await response.json()
+    }
     if (!Array.isArray(body?.items) || !body.items.every(isOffer)) throw new Error('Offers response is invalid.')
     const items = currentOffers(body.items, now)
     return { items, offline: false, cached: cacheProductOffers(items, storage) }

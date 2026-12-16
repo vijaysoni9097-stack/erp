@@ -15,6 +15,6 @@ class DesktopMailTests(unittest.TestCase):
         message = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
         body = message.get_content()
         self.assertIn('pharma-erp://reset-password?token=' + token, body)
-        self.assertIn('pre-clinic is installed', body)
+        self.assertIn('Pre-clinic is installed', body)
         self.assertNotIn('127.0.0.1', body)
         self.assertNotIn('secret', body)

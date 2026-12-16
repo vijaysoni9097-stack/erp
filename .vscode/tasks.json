@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "pre-clinic: Run backend",
+      "label": "Pre-clinic: Run backend",
       "type": "process",
       "command": "${workspaceFolder}/backend/.venv/bin/python",
       "windows": {
@@ -26,7 +26,7 @@
       }
     },
     {
-      "label": "pre-clinic: Run frontend",
+      "label": "Pre-clinic: Run frontend",
       "type": "shell",
       "command": "npm run dev",
       "options": {
@@ -40,16 +40,16 @@
       }
     },
     {
-      "label": "pre-clinic: Run frontend and backend",
+      "label": "Pre-clinic: Run frontend and backend",
       "dependsOn": [
-        "pre-clinic: Run backend",
-        "pre-clinic: Run frontend"
+        "Pre-clinic: Run backend",
+        "Pre-clinic: Run frontend"
       ],
       "dependsOrder": "parallel",
       "problemMatcher": []
     },
     {
-      "label": "pre-clinic: Test backend (isolated)",
+      "label": "Pre-clinic: Test backend (isolated)",
       "type": "process",
       "command": "${workspaceFolder}/backend/.venv/bin/python",
       "windows": {

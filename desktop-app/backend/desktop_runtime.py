@@ -91,7 +91,7 @@ def send_desktop_reset_email(email, token):
     message['From'] = settings.smtp_from_email
     message['To'] = email
     link = 'pharma-erp://reset-password?' + urlencode({'token': token})
-    message.set_content(f'Open this link on the computer where pre-clinic is installed within 15 minutes:\n\n{link}\n\n'
+    message.set_content(f'Open this link on the computer where Pre-clinic is installed within 15 minutes:\n\n{link}\n\n'
                         'If you did not request this, you can ignore this email.')
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
         if settings.smtp_starttls:
@@ -140,7 +140,7 @@ def create_desktop_app(data_dir, ui_dir, key, control_key, port, ready=None):
         provided = request.headers.get('x-pharma-desktop-key', '')
         request_origin = request.headers.get('origin')
         if not compare_digest(provided.encode(), key.encode()) or (request_origin and request_origin != origin):
-            return JSONResponse({'detail': 'This service is available only inside pre-clinic Desktop'}, status_code=403)
+            return JSONResponse({'detail': 'This service is available only inside Pre-clinic Desktop'}, status_code=403)
         if request.headers.get('host') != f'127.0.0.1:{port}':
             return JSONResponse({'detail': 'Invalid desktop host'}, status_code=403)
         control = request.url.path.startswith('/desktop/control/')

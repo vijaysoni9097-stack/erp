@@ -17,6 +17,6 @@ run(process.execPath, [path.join(root, 'node_modules/electron-builder/cli.js'), 
 });
 if (target === 'mac') {
   const version = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-  run(process.execPath, ['scripts/verify-mac-package.mjs', `release/pre-clinic-${version}-mac-${process.arch}.zip`]);
+  run(process.execPath, ['scripts/verify-mac-package.mjs', `release/Pre-clinic-${version}-mac-${process.arch}.zip`]);
 }
 run(process.execPath, ['scripts/checksums.mjs']);

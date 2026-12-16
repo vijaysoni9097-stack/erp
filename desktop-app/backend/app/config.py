@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Application settings loaded from environment variables or .env."""
 
-    app_name: str = "pre-clinic API"
+    app_name: str = "Pre-clinic API"
     debug: bool = True
     database_schema: str = Field(default="erp_app", pattern=r"^[a-z][a-z0-9_]{0,62}$")
     require_postgres: bool = False

@@ -1,4 +1,4 @@
-# pre-clinic — frontend and backend
+# Pre-clinic — frontend and backend
 
 The application now lives in one repository. The React UI and FastAPI API remain independently deployable services, backed by the same configured hosted PostgreSQL database.
 
@@ -95,7 +95,7 @@ Legacy `supabase/` SQL and root Python import tools are retained for reference/e
 
 ## Run from VS Code
 
-Open the repository root, install the recommended Python extensions, and configure the ignored `backend/.env` with your hosted PostgreSQL connection string. Then use **Terminal → Run Task → pre-clinic: Run backend**, or **Run and Debug → pre-clinic: Debug backend**. The backend uses `backend/.venv` and listens on `http://127.0.0.1:8000`; API docs are at `/docs`.
+Open the repository root, install the recommended Python extensions, and configure the ignored `backend/.env` with your hosted PostgreSQL connection string. Then use **Terminal → Run Task → Pre-clinic: Run backend**, or **Run and Debug → Pre-clinic: Debug backend**. The backend uses `backend/.venv` and listens on `http://127.0.0.1:8000`; API docs are at `/docs`.
 
 There is also a combined frontend/backend task and an isolated backend test task. The local frontend continues to call Render unless you explicitly set `frontend/.env.local` to `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1`. The backend launcher requires explicit database configuration and defaults to requiring PostgreSQL.
 

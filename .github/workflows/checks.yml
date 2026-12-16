@@ -1,4 +1,4 @@
-name: pre-clinic checks
+name: Pre-clinic checks
 on:
   push:
     paths:

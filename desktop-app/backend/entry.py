@@ -15,7 +15,7 @@ def main():
     data_dir = configure_environment(configuration['data_dir'])
     ui_dir = Path(configuration['ui_dir']).resolve(strict=True)
     if not (ui_dir / 'index.html').is_file():
-        raise RuntimeError('Desktop interface assets are missing. Reinstall pre-clinic.')
+        raise RuntimeError('Desktop interface assets are missing. Reinstall Pre-clinic.')
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.bind(('127.0.0.1', 0))
     listener.listen(128)

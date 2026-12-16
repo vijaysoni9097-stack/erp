@@ -9,7 +9,7 @@ const { GoogleDriveBackup } = require('./google-drive-backup.cjs');
 const project = path.resolve(__dirname, '..');
 const smoke = process.argv.includes('--smoke-test');
 const development = process.argv.includes('--development-backend');
-app.setName('pre-clinic');
+app.setName('Pre-clinic');
 if (smoke) app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'pharma-desktop-smoke-')));
 else {
   // Keep the installed data and licence location across the product rename.
@@ -44,7 +44,7 @@ async function launchBackend() {
     development, dataDir, log });
   await backend.start();
   backend.child.on('exit', () => {
-    if (!backend.stopping && !quitting) fatal(new Error('The local service stopped unexpectedly. Your database is saved; restart pre-clinic.'));
+    if (!backend.stopping && !quitting) fatal(new Error('The local service stopped unexpectedly. Your database is saved; restart Pre-clinic.'));
   });
 }
 
@@ -94,7 +94,7 @@ async function start() {
   googleDriveBackup.startSchedule();
   window = new BrowserWindow({ width: 1440, height: 960, minWidth: 900, minHeight: 650,
     icon: path.join(project, 'resources/icon.png'),
-    title: 'pre-clinic', show: false, backgroundColor: '#f6f7fa', autoHideMenuBar: true,
+    title: 'Pre-clinic', show: false, backgroundColor: '#f6f7fa', autoHideMenuBar: true,
     webPreferences: { session: secureSession(), preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false, contextIsolation: true, sandbox: true,
       webSecurity: true, allowRunningInsecureContent: false, webviewTag: false, spellcheck: false, devTools: !app.isPackaged || smoke } });
@@ -108,6 +108,15 @@ async function start() {
   ipcMain.handle('pharma:reset-owner-password', async (event) => {
     if (!isMainWindowRequest(event, window, backend.origin)) throw new Error('Native desktop action required');
     await guarded(resetLocalOwnerPassword)();
+  });
+  ipcMain.handle('pharma:load-offers', async (event) => {
+    if (!isMainWindowRequest(event, window, backend.origin)) throw new Error('Desktop window required');
+    const response = await fetch('https://www.engineersquare.in/api/offers?product=pharma-erp', {
+      method: 'GET', cache: 'no-store', redirect: 'error',
+      headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error('Offers service is unavailable.');
+    return response.json();
   });
   ipcMain.handle('pharma:google-drive-status', async (event, accessToken) => {
     await authorizeGoogleDrive(event, accessToken);
@@ -159,7 +168,7 @@ function guarded(action) {
     if (maintenance) return;
     maintenance = true;
     try { await action(); }
-    catch (error) { await dialog.showMessageBox(window, { type: 'error', title: 'pre-clinic', message: error.message }); }
+    catch (error) { await dialog.showMessageBox(window, { type: 'error', title: 'Pre-clinic', message: error.message }); }
     finally { maintenance = false; }
   };
 }
@@ -176,7 +185,7 @@ function installMenu() {
       { label: 'Open Data Folder', click: () => shell.openPath(dataDir) },
       { label: 'Email and WhatsApp Settings…', click: guarded(async () => {
         await shell.openPath(path.join(dataDir, 'integrations.env'));
-        await dialog.showMessageBox(window, { message: 'Save the integration settings and restart pre-clinic to apply them.' });
+        await dialog.showMessageBox(window, { message: 'Save the integration settings and restart Pre-clinic to apply them.' });
       }) }, { type: 'separator' }, { role: 'quit' },
     ] },
     { role: 'editMenu' },
@@ -198,8 +207,8 @@ async function resetLocalOwnerPassword() {
 }
 
 async function backupDatabase() {
-  const choice = await dialog.showSaveDialog(window, { title: 'Back up pre-clinic database',
-    defaultPath: `pre-clinic-backup-${new Date().toISOString().slice(0, 10)}.sqlite3`, filters: [{ name: 'SQLite database', extensions: ['sqlite3'] }] });
+  const choice = await dialog.showSaveDialog(window, { title: 'Back up Pre-clinic database',
+    defaultPath: `Pre-clinic-backup-${new Date().toISOString().slice(0, 10)}.sqlite3`, filters: [{ name: 'SQLite database', extensions: ['sqlite3'] }] });
   if (choice.canceled) return;
   const result = await backend.request('/desktop/control/backup', { method: 'POST', control: true });
   if (path.resolve(choice.filePath) === path.join(dataDir, 'pharma-erp.sqlite3')) throw new Error('Choose a backup location other than the live database.');
@@ -216,7 +225,7 @@ function moveDatabaseAside(folder) {
 }
 
 async function restoreDatabase() {
-  const choice = await dialog.showOpenDialog(window, { title: 'Restore pre-clinic database', properties: ['openFile'], filters: [{ name: 'SQLite database', extensions: ['sqlite3', 'sqlite', 'db'] }] });
+  const choice = await dialog.showOpenDialog(window, { title: 'Restore Pre-clinic database', properties: ['openFile'], filters: [{ name: 'SQLite database', extensions: ['sqlite3', 'sqlite', 'db'] }] });
   if (choice.canceled) return;
   await restoreFromPath(choice.filePaths[0]);
 }
@@ -303,7 +312,7 @@ async function applyDatabaseRestore(sourcePath) {
 async function fatal(error) {
   if (finishing) return;
   log?.write(`Desktop error: ${error.message}\n`);
-  if (!smoke) dialog.showErrorBox('pre-clinic could not continue', `${error.message}\n\nData and logs: ${dataDir}`);
+  if (!smoke) dialog.showErrorBox('Pre-clinic could not continue', `${error.message}\n\nData and logs: ${dataDir}`);
   else { process.stderr.write(`Desktop smoke test failed: ${error.stack}\n`); process.exitCode = 1; }
   app.quit();
 }

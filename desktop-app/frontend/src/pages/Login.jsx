@@ -29,10 +29,10 @@ function Login({ onLogin }) {
 
   return (
     <main className="login-page">
-      <section className="login-showcase" aria-label="pre-clinic pharmacy">
+      <section className="login-showcase" aria-label="Pre-clinic pharmacy">
         <div className="showcase-topline">
           <span className="showcase-mark"><i className="fa-solid fa-plus" /></span>
-          <span>pre-clinic</span>
+          <span>Pre-clinic</span>
         </div>
 
         <div className="showcase-content">
@@ -43,7 +43,7 @@ function Login({ onLogin }) {
 
         <div className="showcase-footer">
           <span><i className="fa-solid fa-shield-heart" /> Secure workspace</span>
-          <span>© 2026 pre-clinic</span>
+          <span>© 2026 Pre-clinic</span>
         </div>
       </section>
 
@@ -51,7 +51,7 @@ function Login({ onLogin }) {
         <div className="login-form-wrap">
           <div className="login-mobile-brand">
             <span className="showcase-mark"><i className="fa-solid fa-plus" /></span>
-            <span>pre-clinic</span>
+            <span>Pre-clinic</span>
           </div>
 
           <p className="login-eyebrow">WELCOME BACK</p>

@@ -1,1 +1,1 @@
-"""pre-clinic application package."""
+"""Pre-clinic application package."""

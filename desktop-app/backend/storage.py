@@ -10,14 +10,14 @@ from uuid import uuid4
 def validate_backup(source):
     source = Path(source).resolve(strict=True)
     if not source.is_file():
-        raise ValueError('Choose a pre-clinic SQLite backup file')
+        raise ValueError('Choose a Pre-clinic SQLite backup file')
     try:
         with closing(sqlite3.connect(source.as_uri() + '?mode=ro', uri=True)) as db:
             if db.execute('PRAGMA quick_check').fetchall() != [('ok',)]:
                 raise ValueError('The selected database did not pass its integrity check')
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if not {'employee_table', 'medicines', 'sales', 'customers'}.issubset(tables):
-                raise ValueError('The selected file is not a compatible pre-clinic database')
+                raise ValueError('The selected file is not a compatible Pre-clinic database')
             if db.execute('PRAGMA foreign_key_check').fetchone():
                 raise ValueError('The selected database has broken record links')
     except sqlite3.DatabaseError as error:

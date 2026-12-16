@@ -75,7 +75,7 @@ test('renamed desktop keeps installed data and licences while smoke runs stay is
         return require(module);
       },
     }, { filename });
-    assert.equal(name, 'pre-clinic');
+    assert.equal(name, 'Pre-clinic');
     assert.equal(paths.userData, smoke ? temporary : path.join(appData, 'PHARMA ERP'));
     assert.deepEqual(created, smoke ? [] : [paths.userData]);
   }

@@ -49,7 +49,7 @@ if(mode==='prune'){await pruneArtifacts();}else if(mode==='combine'){
 }else{
  if(!['windows-x64','macos-arm64'].includes(mode))throw Error('Unsupported platform.');
  const windows=mode==='windows-x64';
- const fileName=windows?`pre-clinic-${version}-windows-x64-setup.exe`:`pre-clinic-${version}-mac-arm64.zip`;
+ const fileName=windows?`Pre-clinic-${version}-windows-x64-setup.exe`:`Pre-clinic-${version}-mac-arm64.zip`;
  const file=path.join(root,'release',fileName),data=fs.readFileSync(file);
  if(data.subarray(0,2).toString()!==(windows?'MZ':'PK'))throw Error('Unexpected installer file format.');
  const item={productId:'pharma-erp',version,platform:windows?'windows':'macos',architecture:windows?'x64':'arm64',fileName,sha256:digest(file),bytes:data.length};

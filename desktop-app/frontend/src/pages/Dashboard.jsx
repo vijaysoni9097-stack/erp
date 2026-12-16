@@ -2,6 +2,7 @@ import CreditAccounts from '../components/CreditAccounts';
 import '../styles/TodaySales.css';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { useEffect, useMemo, useState } from "react";
+import { Link } from 'react-router-dom';
 import { api } from "../services/api";
 import { dayKey } from '../services/dailySales';
 import { refreshDashboard } from '../services/dashboardRefresh';
@@ -54,12 +55,12 @@ function Dashboard() {
   const data = useMemo(()=>records ? dashboardData(records) : null,[records]);
   const { salesByPeriod, stockByCategory, recentPrescriptions, expiryAlerts, lowStockMedicines, topSellingMedicines, supplierRows: suppliers } = data || {salesByPeriod:{},stockByCategory:[],recentPrescriptions:[],expiryAlerts:[],lowStockMedicines:[],topSellingMedicines:[],supplierRows:[]};
   const summaryCards = data ? [
-    {label:'Today’s Sales',value:formatMoney(data.todaySales),note:'Completed invoices · local day',icon:'fa-receipt',tone:'blue'},
-    {label:'Total Medicines',value:data.totalMedicines,note:'Saved medicine batches',icon:'fa-capsules',tone:'blue'},
-    {label:'Pending Orders',value:data.pendingOrders,note:'Awaiting approval or receipt',icon:'fa-cart-shopping',tone:'yellow'},
-    {label:'Zero Stock Items',value:data.zeroStock,note:'No available units',icon:'fa-box-open',tone:'red'},
-    {label:'Low Stock Items',value:data.low.length,note:'Positive stock at or below reorder level',icon:'fa-triangle-exclamation',tone:'red'},
-    {label:'Expiring Soon · 30 Days',value:data.expiry.length,note:'In-stock batches within 30 days',icon:'fa-calendar-days',tone:'sky'},
+    {label:'Today’s Sales',value:formatMoney(data.todaySales),note:'Completed invoices · local day',icon:'fa-receipt',tone:'blue',to:'/dispense'},
+    {label:'Total Medicines',value:data.totalMedicines,note:'Saved medicine batches',icon:'fa-capsules',tone:'blue',to:'/medicines'},
+    {label:'Pending Orders',value:data.pendingOrders,note:'Awaiting approval or receipt',icon:'fa-cart-shopping',tone:'yellow',to:'/orders'},
+    {label:'Zero Stock Items',value:data.zeroStock,note:'No available units',icon:'fa-box-open',tone:'red',to:'/medicines?filter=zero'},
+    {label:'Low Stock Items',value:data.low.length,note:'Positive stock at or below reorder level',icon:'fa-triangle-exclamation',tone:'red',to:'/medicines?filter=low'},
+    {label:'Expiring Soon · 30 Days',value:data.expiry.length,note:'In-stock batches within 30 days',icon:'fa-calendar-days',tone:'sky',to:'/expiry-alerts'},
   ] : [];
   const rangeError = period === 'Custom dates' && (!dateFrom || !dateTo || dateFrom > dateTo);
   const trend = useMemo(() => period === 'Custom dates'
@@ -83,7 +84,7 @@ function Dashboard() {
       <div className={`dashboard-update ${error ? 'has-error' : ''}`} role="status"><span className="dashboard-update-dot" /><span>{error || (updated ? `Updated ${updated.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})} · Refreshes automatically` : 'Loading pharmacy data…')}</span>{error&&<button type="button" className="stock-btn" onClick={()=>setRefreshKey(value=>value+1)}>Retry refresh</button>}</div>
       <div className="dashboard-cards dashboard-summary-row">
         {summaryCards.map((card) => (
-          <article className={`dashboard-card ${card.label === 'Today’s Sales' ? 'dashboard-card-sales' : ''}`} key={card.label}>
+          <Link className={`dashboard-card dashboard-summary-link ${card.label === 'Today’s Sales' ? 'dashboard-card-sales' : ''}`} key={card.label} to={card.to} aria-label={`${card.label}: ${card.value}. Open details`}>
             <div>
               <p className="stat-label">{card.label}</p>
               <div className="stat-value-row">
@@ -93,7 +94,7 @@ function Dashboard() {
             </div>
             <span className={`stat-icon ${card.tone}`} aria-hidden="true"><i className={`fa-solid ${card.icon}`} /></span>
             <p className="stat-note">{card.note}</p>
-          </article>
+          </Link>
         ))}
       </div>
 

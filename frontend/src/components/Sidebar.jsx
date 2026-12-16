@@ -1,6 +1,7 @@
 import { canAccessPage } from '../services/pageAccess';
 import { useId, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { version as appVersion } from '../../../package.json';
 import "../styles/Sidebar.css";
 
 const navigation = [
@@ -22,7 +23,7 @@ function Sidebar({ isOpen, profile }) {
   const [messageTooltipOpen, setMessageTooltipOpen] = useState(false);
   const messageTooltipId = useId();
   return <aside className={`sidebar ${isOpen ? "sidebar-open" : ""}`}>
-    <Link className="sidebar-brand" to={profile?.role === "pharmacist" ? "/dispense" : "/dashboard"} aria-label="pre-clinic home"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><strong>pre-clinic</strong></Link>
+    <Link className="sidebar-brand" to={profile?.role === "pharmacist" ? "/dispense" : "/dashboard"} aria-label="Pre-clinic home"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><strong>Pre-clinic</strong></Link>
     <nav className="sidebar-nav">{navigation.filter((item) => (profile?.role !== "pharmacist" || (item.path && canAccessPage(profile.role, item.path))) && (!item.superadminOnly || profile?.role === "superadmin") && (!item.dispensingOnly || ["pharmacist", "admin", "superadmin"].includes(profile?.role))).map((item) => {
       const active = item.path === location.pathname;
       if (item.unavailable) return <div key={item.label} className="sidebar-unavailable" onMouseEnter={() => setMessageTooltipOpen(true)} onMouseLeave={() => setMessageTooltipOpen(false)}>
@@ -32,7 +33,8 @@ function Sidebar({ isOpen, profile }) {
       if (item.children) return <div key={item.label}><button type="button" className={`sidebar-button ${inventoryOpen ? "expanded" : ""}`} onClick={() => setInventoryOpen((open) => !open)}><span><i className={`fa-solid ${item.icon}`} />{item.label}</span><i className={`fa-solid fa-chevron-${inventoryOpen ? "down" : "right"} sidebar-chevron`} /></button>{inventoryOpen && <div className="submenu">{item.children.map(([label, path]) => <button type="button" key={path} onClick={() => navigate(path)}>{label}</button>)}</div>}</div>;
       return <button type="button" key={item.label} className={`sidebar-button ${active ? "active" : ""}`} onClick={() => navigate(item.path)}><span><i className={`fa-solid ${item.icon}`} />{item.label}</span></button>;
     })}</nav>
-    {/* <div className="upgrade-card"><button type="button" className="upgrade-close" aria-label="Dismiss upgrade card">×</button><span className="upgrade-logo"><i /><i /><i /></span><strong>Upgrade To Pro</strong><p>Check 1 min video and begin use pre-clinic like a pro</p><button type="button" className="upgrade-play" aria-label="Watch upgrade video"><i className="fa-solid fa-play" /></button></div> */}
+    <small className="sidebar-version">Version {appVersion}</small>
+    {/* <div className="upgrade-card"><button type="button" className="upgrade-close" aria-label="Dismiss upgrade card">×</button><span className="upgrade-logo"><i /><i /><i /></span><strong>Upgrade To Pro</strong><p>Check 1 min video and begin use Pre-clinic like a pro</p><button type="button" className="upgrade-play" aria-label="Watch upgrade video"><i className="fa-solid fa-play" /></button></div> */}
   </aside>;
 }
 export default Sidebar;

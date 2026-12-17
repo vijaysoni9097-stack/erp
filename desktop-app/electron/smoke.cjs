@@ -15,7 +15,18 @@ async function until(window, expression, label) {
 async function run({ app, window, backend, launchBackend, getBackend, project }) {
   const output = process.env.ERP_DESKTOP_SMOKE_OUTPUT || (app.isPackaged ? path.join(os.tmpdir(), 'pharma-desktop-validation') : path.join(project, 'test-output'));
   fs.mkdirSync(output, { recursive: true });
+  const expectedLegalNotice = 'Licensed software. Use requires a valid license. Unauthorized use, copying, or distribution, or unlawful handling of personal data, may result in legal action under applicable law. (c) EngineerSquare.';
+
   const assertLegalNotice = async () => {
+    // The offers UI can briefly render "Loading offers…" during navigation.
+    // Wait until the legal notice contains only its final, expected text before
+    // checking typography/layout or capturing a screenshot.
+    await until(
+      window,
+      `document.querySelector('.legal-notice')?.textContent === ${JSON.stringify(expectedLegalNotice)}`,
+      'legal notice text'
+    );
+
     const notice = await window.webContents.executeJavaScript(`(async () => {
       await document.fonts.ready;
       const footers = document.querySelectorAll('.legal-notice');
@@ -30,7 +41,7 @@ async function run({ app, window, backend, launchBackend, getBackend, project })
         viewport: innerHeight, width: innerWidth };
     })()`);
     assert.equal(notice.count, 1, 'one legal footer on each screen');
-    assert.equal(notice.text, 'Licensed software. Use requires a valid license. Unauthorized use, copying, or distribution, or unlawful handling of personal data, may result in legal action under applicable law. (c) EngineerSquare.');
+    assert.equal(notice.text, expectedLegalNotice);
     assert.equal(notice.size, '9px');
     assert.ok(notice.family.includes('Preclinic Legal Inter'));
     assert.equal(notice.loaded, true, 'bundled Inter font loads offline');
